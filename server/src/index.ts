@@ -19,6 +19,12 @@ app.set('trust proxy', 1);
 // ─── Body parsing ───
 app.use(express.json({ limit: '1mb' }));
 
+// ─── Request logging ───
+app.use((req, _res, next) => {
+  logInfo(`${req.method} ${req.url}`);
+  next();
+});
+
 // ─── Security (Helmet, CORS, etc.) ───
 applySecurityMiddleware(app);
 
@@ -55,7 +61,7 @@ app.use((err: Error, _req: express.Request, res: express.Response, _next: expres
 
 // ─── Start server ───
 app.listen(PORT, '0.0.0.0', () => {
-  logInfo('VenueFlow server started', {
+  logInfo('CrowdShield server started', {
     port: PORT,
     environment: process.env.NODE_ENV ?? 'development',
     healthCheck: `http://localhost:${PORT}/api/health`,

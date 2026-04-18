@@ -8,11 +8,23 @@ interface ZoneStatusCardProps {
 }
 
 /**
- * Individual zone status card showing occupancy, wait time, and status.
- * Fully accessible with ARIA labels and keyboard-focusable.
+ * CrowdShield — Zone Status Card (Material Design 3)
+ * High-performance card with clear hierarchy and Google-quality polish.
  */
 export default function ZoneStatusCard({ zone }: ZoneStatusCardProps) {
   const occupancyPct = getOccupancyPercent(zone.currentOccupancy, zone.capacity);
+
+  // Map zone type to Material Symbol names
+  const symbolMap: Record<string, string> = {
+    gate: 'door_open',
+    food: 'restaurant',
+    restroom: 'wc',
+    stand: 'stadium',
+    security: 'security',
+    exit: 'logout'
+  };
+
+  const symbolName = symbolMap[zone.type] || 'location_on';
 
   return (
     <article
@@ -22,9 +34,9 @@ export default function ZoneStatusCard({ zone }: ZoneStatusCardProps) {
       id={`zone-card-${zone.id}`}
     >
       <div className="zone-card__header">
-        <span className="zone-card__type-icon" aria-hidden="true">
-          {ZONE_TYPE_ICONS[zone.type]}
-        </span>
+        <div className="zone-card__type-icon" aria-hidden="true">
+          <span className="material-symbols-outlined">{symbolName}</span>
+        </div>
         <div className="zone-card__title-group">
           <h3 className="zone-card__name">{zone.name}</h3>
           <span className="zone-card__type-label">{ZONE_TYPE_LABELS[zone.type]}</span>
@@ -40,14 +52,14 @@ export default function ZoneStatusCard({ zone }: ZoneStatusCardProps) {
           </span>
         </div>
         <div className="zone-card__stat">
-          <span className="zone-card__stat-label">Capacity</span>
+          <span className="zone-card__stat-label">Occupancy</span>
           <span className="zone-card__stat-value">
             {zone.currentOccupancy.toLocaleString()} / {zone.capacity.toLocaleString()}
           </span>
         </div>
       </div>
 
-      {/* Occupancy bar — visual indicator */}
+      {/* MD3-style progress bar */}
       <div
         className="zone-card__occupancy-bar"
         role="progressbar"
@@ -61,11 +73,10 @@ export default function ZoneStatusCard({ zone }: ZoneStatusCardProps) {
           style={{ width: `${occupancyPct}%` }}
         />
       </div>
-      <span className="zone-card__occupancy-pct">{occupancyPct}% full</span>
-
-      <div className="zone-card__footer">
-        <span className="zone-card__updated">
-          Updated {formatRelativeTime(zone.lastUpdated)}
+      <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '4px' }}>
+        <span className="zone-card__occupancy-pct">{occupancyPct}% full</span>
+        <span className="zone-card__updated" style={{ fontSize: '0.7rem' }}>
+          {formatRelativeTime(zone.lastUpdated)}
         </span>
       </div>
     </article>

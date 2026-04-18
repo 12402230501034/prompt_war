@@ -9,19 +9,23 @@ function initializeFirebase(): admin.app.App {
   const base64ServiceAccount = process.env.FIREBASE_SERVICE_ACCOUNT_BASE64;
   const databaseURL = process.env.FIREBASE_DATABASE_URL;
 
-  if (!base64ServiceAccount) {
-    throw new Error('FIREBASE_SERVICE_ACCOUNT_BASE64 environment variable is required');
-  }
   if (!databaseURL) {
     throw new Error('FIREBASE_DATABASE_URL environment variable is required');
   }
 
-  const serviceAccount = JSON.parse(
-    Buffer.from(base64ServiceAccount, 'base64').toString('utf-8')
-  );
+  // If service account key is provided, use it. Otherwise, rely on ADC (e.g. Cloud Run service account)
+  if (base64ServiceAccount) {
+    const serviceAccount = JSON.parse(
+      Buffer.from(base64ServiceAccount, 'base64').toString('utf-8')
+    );
+    return admin.initializeApp({
+      credential: admin.credential.cert(serviceAccount),
+      databaseURL,
+    });
+  }
 
   return admin.initializeApp({
-    credential: admin.credential.cert(serviceAccount),
+    credential: admin.credential.applicationDefault(),
     databaseURL,
   });
 }

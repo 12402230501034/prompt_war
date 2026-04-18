@@ -3,25 +3,23 @@ import { useZones } from '../../context/ZoneContext';
 import { navigateZones } from '../../services/api';
 import StatusBadge from '../shared/StatusBadge';
 import LoadingSpinner from '../shared/LoadingSpinner';
-import { ZONE_TYPE_ICONS } from '../../utils/status';
+import { ZONE_TYPE_LABELS } from '../../utils/status';
 import { formatWaitTime } from '../../utils/formatters';
 import { loadGoogleMaps } from '../../utils/loadGoogleMaps';
 import type { NavigationResult } from '../../types';
 
-/** Wankhede Stadium center coordinates */
-const WANKHEDE_CENTER = { lat: 18.9388, lng: 72.8254 };
+const STADIUM_CENTER = { lat: 23.0914, lng: 72.5972 };
 
-/** Status → color for markers & polyline segments */
 const STATUS_COLORS: Record<string, string> = {
-  clear: '#22c55e',
-  moderate: '#eab308',
-  crowded: '#f97316',
-  critical: '#ef4444',
+  clear: '#1E8E3E',
+  moderate: '#F9AB00',
+  crowded: '#E8710A',
+  critical: '#D93025',
 };
 
 /**
- * Navigation panel with Dijkstra pathfinding and map visualization.
- * When a route is found, it's drawn as a polyline on an embedded Google Map.
+ * CrowdShield — Tactical Navigation
+ * Refactored to reuse marker instances for flicker-free routing.
  */
 export default function NavigationPanel() {
   const { zones, loading: zonesLoading } = useZones();
@@ -32,10 +30,9 @@ export default function NavigationPanel() {
   const [error, setError] = useState<string | null>(null);
   const [mapsReady, setMapsReady] = useState(!!window.google?.maps);
 
-  // Map refs
   const mapRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<google.maps.Map | null>(null);
-  const markersRef = useRef<google.maps.Marker[]>([]);
+  const markersRef = useRef<Map<number, google.maps.Marker>>(new Map());
   const polylineRef = useRef<google.maps.Polyline | null>(null);
 
   const sortedZones = useMemo(() =>
@@ -43,62 +40,56 @@ export default function NavigationPanel() {
     [zones]
   );
 
-  // Build a lookup for zone coordinates
   const zoneMap = useMemo(() => {
-    const m = new Map<string, { lat: number; lng: number; status: string }>();
-    zones.forEach(z => m.set(z.id, { lat: z.coordinates.lat, lng: z.coordinates.lng, status: z.status }));
+    const m = new Map<string, { lat: number; lng: number; status: string; name: string }>();
+    zones.forEach(z => m.set(z.id, { lat: z.coordinates.lat, lng: z.coordinates.lng, status: z.status, name: z.name }));
     return m;
   }, [zones]);
 
-  // Load Google Maps dynamically
   useEffect(() => {
     if (mapsReady) return;
-    loadGoogleMaps()
-      .then(() => setMapsReady(true))
-      .catch(() => { /* ZoneMap already handles the error display */ });
+    loadGoogleMaps().then(() => setMapsReady(true)).catch(() => {});
   }, [mapsReady]);
 
-  // Initialize the navigation map
   const initMap = useCallback(() => {
-    if (!mapRef.current || mapInstanceRef.current) return;
-    if (!window.google?.maps) return;
-
+    if (!mapRef.current || mapInstanceRef.current || !window.google?.maps) return;
     mapInstanceRef.current = new google.maps.Map(mapRef.current, {
-      center: WANKHEDE_CENTER,
+      center: STADIUM_CENTER,
       zoom: 17,
       mapTypeId: 'satellite',
       mapTypeControl: false,
       streetViewControl: false,
       fullscreenControl: false,
       zoomControl: true,
-      styles: [
-        { featureType: 'poi', stylers: [{ visibility: 'off' }] },
-        { featureType: 'transit', stylers: [{ visibility: 'off' }] },
-      ],
+      tilt: 45
     });
   }, []);
 
   useEffect(() => {
-    if (mapsReady && !mapInstanceRef.current) {
-      initMap();
-    }
+    if (mapsReady && !mapInstanceRef.current) initMap();
   }, [mapsReady, initMap]);
 
-  // Draw path on map when result changes
+  // Sync route visualization
   useEffect(() => {
     if (!mapInstanceRef.current) return;
 
-    // Clear previous markers and polyline
-    markersRef.current.forEach(m => m.setMap(null));
-    markersRef.current = [];
-    if (polylineRef.current) {
-      polylineRef.current.setMap(null);
-      polylineRef.current = null;
+    if (!result || result.path.length === 0) {
+      markersRef.current.forEach(m => m.setMap(null));
+      markersRef.current.clear();
+      if (polylineRef.current) { polylineRef.current.setMap(null); polylineRef.current = null; }
+      return;
     }
 
-    if (!result || result.path.length === 0) return;
+    const pathCoords: google.maps.LatLngLiteral[] = [];
+    const activeMarkers = markersRef.current;
 
-    const pathCoords: Array<{ lat: number; lng: number }> = [];
+    // Remove stale markers (if indices changed)
+    activeMarkers.forEach((m, idx) => {
+      if (idx >= result.path.length) {
+        m.setMap(null);
+        activeMarkers.delete(idx);
+      }
+    });
 
     result.path.forEach((step, index) => {
       const coords = zoneMap.get(step.zoneId);
@@ -107,192 +98,114 @@ export default function NavigationPanel() {
 
       const isStart = index === 0;
       const isEnd = index === result.path.length - 1;
-      const color = STATUS_COLORS[step.status] ?? '#6b7280';
+      const color = STATUS_COLORS[step.status] ?? '#5F6368';
 
-      const marker = new google.maps.Marker({
-        map: mapInstanceRef.current!,
-        position: { lat: coords.lat, lng: coords.lng },
-        title: `${isStart ? '🟢 START: ' : isEnd ? '🏁 END: ' : ''}${step.zoneName}`,
-        icon: {
-          path: google.maps.SymbolPath.CIRCLE,
-          fillColor: isStart ? '#22c55e' : isEnd ? '#ef4444' : color,
-          fillOpacity: 1,
-          strokeWeight: isStart || isEnd ? 3 : 2,
-          strokeColor: '#ffffff',
-          scale: isStart || isEnd ? 16 : 10,
-        },
-      });
+      const icon = {
+        path: google.maps.SymbolPath.CIRCLE,
+        fillColor: isStart ? '#1A73E8' : isEnd ? '#D93025' : color,
+        fillOpacity: 1,
+        strokeWeight: 2,
+        strokeColor: '#FFFFFF',
+        scale: 14
+      };
 
-      const infoWindow = new google.maps.InfoWindow({
-        content: `
-          <div style="font-family: Inter, sans-serif; padding: 6px; color: #1e293b;">
-            <strong>${isStart ? '🟢 ' : isEnd ? '🏁 ' : ''}Step ${index + 1}: ${step.zoneName}</strong><br/>
-            <span style="color: ${color}; font-weight: 600;">● ${step.status.toUpperCase()}</span><br/>
-            Wait: <strong>${step.waitTimeMinutes} min</strong>
-          </div>
-        `,
-      });
-
-      marker.addListener('click', () => {
-        infoWindow.open(mapInstanceRef.current!, marker);
-      });
-
-      markersRef.current.push(marker);
+      if (activeMarkers.has(index)) {
+        const marker = activeMarkers.get(index)!;
+        marker.setPosition({ lat: coords.lat, lng: coords.lng });
+        marker.setIcon(icon);
+      } else {
+        const marker = new google.maps.Marker({
+          map: mapInstanceRef.current!,
+          position: { lat: coords.lat, lng: coords.lng },
+          label: {
+            text: isStart ? 'A' : isEnd ? 'B' : (index + 1).toString(),
+            color: '#FFFFFF',
+            fontWeight: '700'
+          },
+          icon: icon
+        });
+        activeMarkers.set(index, marker);
+      }
     });
 
-    // Draw polyline along the path
     if (pathCoords.length >= 2) {
-      polylineRef.current = new google.maps.Polyline({
-        path: pathCoords,
-        geodesic: true,
-        strokeColor: '#3b82f6',
-        strokeOpacity: 0.9,
-        strokeWeight: 4,
-        map: mapInstanceRef.current!,
-        icons: [{
-          icon: { path: google.maps.SymbolPath.FORWARD_CLOSED_ARROW, scale: 3, strokeColor: '#ffffff', fillColor: '#3b82f6', fillOpacity: 1 },
-          offset: '50%',
-        }],
-      } as google.maps.PolylineOptions);
-
-      // Fit map bounds to show entire path
-      const bounds = new google.maps.LatLngBounds();
-      pathCoords.forEach(c => bounds.extend(c));
-      mapInstanceRef.current!.fitBounds(bounds, 80);
+      if (polylineRef.current) {
+        polylineRef.current.setPath(pathCoords);
+      } else {
+        polylineRef.current = new google.maps.Polyline({
+          path: pathCoords,
+          strokeColor: '#FFFFFF',
+          strokeOpacity: 0.8,
+          strokeWeight: 6,
+          map: mapInstanceRef.current!,
+          icons: [{
+            icon: { path: google.maps.SymbolPath.FORWARD_CLOSED_ARROW, scale: 3, strokeColor: '#1A73E8', fillOpacity: 1, fillColor: '#FFFFFF' },
+            offset: '50%'
+          }]
+        } as any);
+      }
     }
   }, [result, zoneMap]);
 
   const handleNavigate = async (e: FormEvent) => {
     e.preventDefault();
     if (!startZone || !endZone) return;
-    if (startZone === endZone) {
-      setError('Start and destination must be different zones.');
-      return;
-    }
-
-    setNavLoading(true);
-    setError(null);
-    setResult(null);
-
+    if (startZone === endZone) { setError('Select different points.'); return; }
+    setNavLoading(true); setError(null);
     try {
       const navResult = await navigateZones(startZone, endZone);
       setResult(navResult);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Navigation failed');
-    } finally {
-      setNavLoading(false);
-    }
+    } catch (err: any) {
+      setError(err.message || 'Navigation failed');
+    } finally { setNavLoading(false); }
   };
 
   if (zonesLoading) return <LoadingSpinner label="Loading zones..." />;
 
   return (
-    <section className="navigation-panel" aria-label="Congestion-aware navigation">
-      <h2 className="section-title">Navigate the Venue</h2>
-      <p className="section-subtitle">
-        Find the least congested route between any two zones
-      </p>
+    <section className="navigation-panel" aria-label="CrowdShield navigation">
+      <div className="section-header">
+        <h2 className="section-title">Tactical Routing</h2>
+        <p className="section-subtitle">Real-time pathfinding across the stadium grounds.</p>
+      </div>
 
-      <form className="nav-form" onSubmit={handleNavigate} aria-label="Navigation form">
-        <div className="nav-form__fields">
-          <div className="nav-form__field">
-            <label htmlFor="nav-start" className="nav-form__label">From</label>
-            <select
-              id="nav-start"
-              className="nav-form__select"
-              value={startZone}
-              onChange={e => setStartZone(e.target.value)}
-              required
-              aria-required="true"
-            >
-              <option value="">Select starting zone</option>
-              {sortedZones.map(z => (
-                <option key={z.id} value={z.id}>
-                  {ZONE_TYPE_ICONS[z.type]} {z.name}
-                </option>
-              ))}
-            </select>
+      <div className="md-card nav-form" style={{ borderRadius: '24px' }}>
+        <form onSubmit={handleNavigate} className="navigator">
+          {/* ... existing form interior ... */}
+          <div className="nav-form__fields">
+            <div className="nav-form__field">
+              <label htmlFor="nav-start" className="nav-form__label">Start</label>
+              <select id="nav-start" className="nav-form__select" value={startZone} onChange={e => setStartZone(e.target.value)} required>
+                <option value="">Select</option>
+                {sortedZones.map(z => (<option key={z.id} value={z.id}>{z.name}</option>))}
+              </select>
+            </div>
+            <div className="nav-form__field">
+              <label htmlFor="nav-end" className="nav-form__label">End</label>
+              <select id="nav-end" className="nav-form__select" value={endZone} onChange={e => setEndZone(e.target.value)} required>
+                <option value="">Select</option>
+                {sortedZones.map(z => (<option key={z.id} value={z.id}>{z.name}</option>))}
+              </select>
+            </div>
           </div>
-
-          <div className="nav-form__arrow" aria-hidden="true">→</div>
-
-          <div className="nav-form__field">
-            <label htmlFor="nav-end" className="nav-form__label">To</label>
-            <select
-              id="nav-end"
-              className="nav-form__select"
-              value={endZone}
-              onChange={e => setEndZone(e.target.value)}
-              required
-              aria-required="true"
-            >
-              <option value="">Select destination</option>
-              {sortedZones.map(z => (
-                <option key={z.id} value={z.id}>
-                  {ZONE_TYPE_ICONS[z.type]} {z.name}
-                </option>
-              ))}
-            </select>
+          <div className="nav-form__submit-row">
+            <button type="submit" className="btn-filled" disabled={navLoading}>Find Route</button>
           </div>
-        </div>
+        </form>
+      </div>
 
-        <button
-          type="submit"
-          className="nav-form__submit"
-          disabled={navLoading || !startZone || !endZone}
-          aria-busy={navLoading}
-        >
-          {navLoading ? 'Finding Route...' : '🧭 Find Best Route'}
-        </button>
-      </form>
-
-      {error && (
-        <div className="nav-error" role="alert">
-          <p>{error}</p>
-        </div>
-      )}
-
-      {/* Navigation Map — always visible */}
-      <div className="nav-map-container" aria-label="Navigation route map">
-        <div
-          ref={mapRef}
-          className="nav-map"
-          role="img"
-          aria-label="Map showing the stadium"
-        />
+      <div className="nav-map-container" style={{ height: '450px', borderRadius: '24px', overflow: 'hidden' }}>
+        <div ref={mapRef} className="nav-map" />
       </div>
 
       {result && (
-        <div className="nav-result" aria-live="polite">
-          <div className="nav-result__header">
-            <h3 className="nav-result__title">Recommended Route</h3>
-            <div className="nav-result__score-pill">
-              <span className="nav-result__score-label">Congestion Score</span>
-              <span className="nav-result__score-value">{result.totalCongestionScore}</span>
+        <div className="nav-path-list" style={{ marginTop: '24px' }}>
+          {result.path.map((step, index) => (
+            <div key={step.zoneId} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '12px', borderBottom: '1px solid var(--md-outline-variant)' }}>
+               <StatusBadge status={step.status} size="sm" />
+               <span style={{ font: 'var(--md-body-lg)' }}>{step.zoneName}</span>
             </div>
-          </div>
-
-          <ol className="nav-result__path" aria-label="Navigation path">
-            {result.path.map((step, index) => (
-              <li key={step.zoneId} className={`nav-step nav-step--${step.status}`}>
-                <span className="nav-step__number" aria-hidden="true">
-                  {index === 0 ? '🟢' : index === result.path.length - 1 ? '🏁' : index + 1}
-                </span>
-                <div className="nav-step__info">
-                  <span className="nav-step__name">{step.zoneName}</span>
-                  <div className="nav-step__meta">
-                    <StatusBadge status={step.status} size="sm" />
-                    <span className="nav-step__wait">
-                      {formatWaitTime(step.waitTimeMinutes)} wait
-                    </span>
-                  </div>
-                </div>
-                {index < result.path.length - 1 && (
-                  <span className="nav-step__connector" aria-hidden="true">↓</span>
-                )}
-              </li>
-            ))}
-          </ol>
+          ))}
         </div>
       )}
     </section>

@@ -4,7 +4,7 @@ import { logInfo, logWarning, logError } from './logger';
 import type { Zone, Alert } from '../types';
 
 /**
- * Gemini AI service for VenueFlow.
+ * Gemini AI service for CrowdShield.
  *
  * Uses Google Cloud Vertex AI when running on Cloud Run (production),
  * falling back to the direct Gemini API SDK for local development.
@@ -15,7 +15,7 @@ import type { Zone, Alert } from '../types';
 
 const GCP_PROJECT = process.env.GOOGLE_CLOUD_PROJECT ?? process.env.GCLOUD_PROJECT ?? 'venueflow-80ead';
 const GCP_LOCATION = 'asia-south1';
-const GEMINI_MODEL = 'gemini-2.5-flash';
+const GEMINI_MODEL = 'gemini-1.5-flash';
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 const isProduction = process.env.NODE_ENV === 'production';
 
@@ -63,9 +63,7 @@ function createDirectProvider(): GeminiProvider | null {
 }
 
 // Initialize: prefer Vertex AI in production, fall back to direct SDK
-const provider: GeminiProvider | null = isProduction
-  ? (createVertexProvider() ?? createDirectProvider())
-  : (createDirectProvider() ?? createVertexProvider());
+const provider: GeminiProvider | null = createVertexProvider() ?? createDirectProvider();
 
 /**
  * Retry wrapper with exponential backoff for Gemini API calls.
@@ -78,6 +76,7 @@ async function withRetry<T>(fn: () => Promise<T>, maxRetries = 3): Promise<T> {
     } catch (error: unknown) {
       const status = (error as { status?: number }).status;
       const isRetryable = status === 429 || status === 503;
+      logError(`Gemini attempt ${attempt} failed [${status}]`, error);
       if (!isRetryable || attempt === maxRetries) throw error;
       const delay = Math.pow(2, attempt) * 1000; // 1s, 2s, 4s
       logWarning(`Gemini rate limited (${status}), retrying in ${delay}ms`);
@@ -87,14 +86,14 @@ async function withRetry<T>(fn: () => Promise<T>, maxRetries = 3): Promise<T> {
   throw new Error('Retry exhausted');
 }
 
-const VENUE_CONTEXT = `You are VenueFlow AI, an intelligent assistant for Wankhede Stadium in Mumbai, India.
+const VENUE_CONTEXT = `You are CrowdShield AI, an intelligent assistant for Wankhede Stadium in Mumbai, India.
 The stadium has a capacity of approximately 33,000 and is used primarily for cricket matches.
 You help attendees navigate the venue and find the best facilities based on LIVE crowd data.
 Always base your answers on the real-time zone data provided — never guess or use static information.
 Be concise, friendly, and actionable. Mention specific zone names and wait times.
 If asked about something unrelated to the venue, politely redirect to venue topics.`;
 
-const STAFF_CONTEXT = `You are VenueFlow AI, a crowd management advisor for Wankhede Stadium operations staff.
+const STAFF_CONTEXT = `You are CrowdShield AI, a crowd management advisor for Wankhede Stadium operations staff.
 Analyze the provided real-time zone data and active alerts to generate actionable crowd management recommendations.
 Focus on:
 1. Identifying zones approaching or at critical capacity
@@ -159,7 +158,7 @@ ATTENDEE QUESTION: ${userMessage}
 Respond helpfully based on the live data above. If this is a follow-up question, use the conversation context:`;
 
   try {
-    const text = await withRetry(() => provider.generateContent(prompt));
+    const text = await withRetry(() => provider?.generateContent(prompt) ?? Promise.reject('No provider'));
     return text || 'I apologize, I could not generate a response. Please try again.';
   } catch (error) {
     logError('Gemini chat error', error);
@@ -192,7 +191,7 @@ ${alertContext}
 Generate 3-5 specific, actionable crowd management recommendations based on this data:`;
 
   try {
-    const text = await withRetry(() => provider.generateContent(prompt));
+    const text = await withRetry(() => provider?.generateContent(prompt) ?? Promise.reject('No provider'));
     // Split numbered list into individual recommendations
     const recommendations = text
       .split(/\n(?=\d+\.)/)
@@ -235,8 +234,7 @@ ${zoneContext}
 Assess this alert in the context of current crowd conditions and suggest 2-3 specific immediate response actions:`;
 
   try {
-    const text = await withRetry(() => provider.generateContent(prompt));
-    return text || 'Unable to triage this alert automatically.';
+    return await withRetry(() => provider?.generateContent(prompt) ?? Promise.reject('No provider'));
   } catch (error) {
     logError('Gemini triage error', error);
     return 'Automatic triage failed. Please assess manually.';

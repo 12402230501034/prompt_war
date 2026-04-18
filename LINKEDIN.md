@@ -1,4 +1,4 @@
-🏟️ Just shipped VenueFlow — a real-time crowd intelligence platform for Wankhede Stadium, Mumbai.
+🏟️ Just shipped CrowdShield — a real-time crowd intelligence platform for Wankhede Stadium, Mumbai.
 
 The problem: 33,000 people, zero visibility into congestion, fragmented staff coordination, and blind navigation inside the venue.
 
@@ -11,7 +11,7 @@ Built with:
 🗺️ Google Maps JS API for venue visualization
 🤖 Gemini 2.5 Flash for grounded AI chat & recommendations
 🔐 Firebase Auth with role-based access
-☁️ Deployed on Google Cloud Run
+🛡️ Deployed on Google Cloud Run
 
 The key insight: zone status is *derived* from occupancy, not manually set. One source of truth drives the entire system — map colors, wait estimates, navigation weights, and AI context.
 

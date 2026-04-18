@@ -1,11 +1,10 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 
-const TICK_INTERVAL_MS = 8000; // 8 seconds between ticks
+const TICK_INTERVAL_MS = 8000;
 
 /**
- * Floating simulation toggle button.
- * When active, sends POST /api/simulate/tick every 8 seconds to shift zone
- * occupancy, making the demo feel alive with real-time data changes.
+ * CrowdShield — Floating Simulation Toggle (MD3 FAB style)
+ * When active, fires POST /api/simulate/tick every 8s.
  */
 export default function SimulationToggle() {
   const [active, setActive] = useState(false);
@@ -17,13 +16,12 @@ export default function SimulationToggle() {
       await fetch('/api/simulate/tick', { method: 'POST' });
       setTickCount(prev => prev + 1);
     } catch {
-      // Silently ignore tick failures
+      // Silently ignore
     }
   }, []);
 
   useEffect(() => {
     if (active) {
-      // Fire immediately, then on interval
       doTick();
       intervalRef.current = setInterval(doTick, TICK_INTERVAL_MS);
     } else {
@@ -39,18 +37,13 @@ export default function SimulationToggle() {
 
   return (
     <button
-      className={`sim-toggle ${active ? 'sim-toggle--active' : ''}`}
+      className={`simulation-toggle ${active ? 'simulation-toggle--active' : ''}`}
       onClick={() => setActive(prev => !prev)}
       aria-label={active ? 'Stop live simulation' : 'Start live simulation'}
       title={active ? `Simulation running (${tickCount} ticks)` : 'Start live demo simulation'}
     >
-      <span className="sim-toggle__icon" aria-hidden="true">
-        {active ? '⏸' : '▶'}
-      </span>
-      <span className="sim-toggle__label">
-        {active ? 'Simulation Active' : 'Start Demo'}
-      </span>
-      {active && <span className="sim-toggle__pulse" aria-hidden="true" />}
+      <span className="simulation-toggle__dot" aria-hidden="true" />
+      {active ? `Active · ${tickCount} ticks` : 'Start Demo'}
     </button>
   );
 }

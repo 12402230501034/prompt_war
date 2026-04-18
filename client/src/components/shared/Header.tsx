@@ -2,9 +2,8 @@ import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 
 /**
- * Application header with navigation.
- * Shows different nav items based on auth state.
- * Fully keyboard-navigable with proper ARIA roles.
+ * CrowdShield Top App Bar — Material Design 3
+ * Google-quality horizontal navigation bar with active state indicators.
  */
 export default function Header() {
   const { user, signOut } = useAuth();
@@ -15,15 +14,17 @@ export default function Header() {
   return (
     <header className="app-header" role="banner">
       <div className="header-inner">
-        <Link to="/" className="header-logo" aria-label="VenueFlow home">
-          <span className="logo-icon" aria-hidden="true">🏟️</span>
-          <span className="logo-text">VenueFlow</span>
+        {/* Logo */}
+        <Link to="/" className="header-logo" aria-label="CrowdShield home">
+          <span className="logo-icon" aria-hidden="true">🛡️</span>
+          <span className="logo-text">CrowdShield</span>
           <span className="logo-live" aria-label="Live updates active">
-            <span className="pulse-dot" aria-hidden="true"></span>
+            <span className="pulse-dot" aria-hidden="true" />
             LIVE
           </span>
         </Link>
 
+        {/* Navigation */}
         <nav className="header-nav" role="navigation" aria-label="Main navigation">
           <Link
             to="/"
@@ -53,10 +54,10 @@ export default function Header() {
                 className={`nav-link nav-link--staff ${isActive('/staff') ? 'nav-link--active' : ''}`}
                 aria-current={isActive('/staff') ? 'page' : undefined}
               >
-                Staff Dashboard
+                Dashboard
               </Link>
               <button
-                className="nav-button nav-button--signout"
+                className="nav-button"
                 onClick={signOut}
                 aria-label="Sign out of staff account"
               >

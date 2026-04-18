@@ -10,64 +10,58 @@ import LoadingSpinner from '../shared/LoadingSpinner';
 type TabKey = 'zones' | 'alerts' | 'ai';
 
 /**
- * Staff dashboard — protected route requiring authentication.
- * Three tabs: Zone Control, Alert Management, AI Recommendations.
+ * CrowdShield — Operations Control Center (Staff Dashboard)
+ * Material Design 3 horizontal tabbed interface.
  */
 export default function StaffDashboard() {
   const { user, loading } = useAuth();
   const [activeTab, setActiveTab] = useState<TabKey>('zones');
 
-  if (loading) {
-    return <LoadingSpinner label="Checking authentication..." />;
-  }
-
-  if (!user) {
-    return <Navigate to="/staff/login" replace />;
-  }
+  if (loading) return <LoadingSpinner label="Authorizing..." />;
+  if (!user) return <Navigate to="/staff/login" replace />;
 
   const tabs: Array<{ key: TabKey; label: string; icon: string }> = [
-    { key: 'zones', label: 'Zone Control', icon: '📊' },
-    { key: 'alerts', label: 'Alerts', icon: '🚨' },
-    { key: 'ai', label: 'AI Recommendations', icon: '🤖' },
+    { key: 'zones', label: 'Zones', icon: 'monitoring' },
+    { key: 'alerts', label: 'Active Alerts', icon: 'notifications_active' },
+    { key: 'ai', label: 'AI Intelligence', icon: 'auto_awesome' },
   ];
 
   return (
-    <section className="staff-dashboard" aria-label="Staff operations dashboard">
-      <div className="dashboard-header">
-        <h2 className="section-title">Operations Dashboard</h2>
-        <p className="section-subtitle">
-          Logged in as <strong>{user.email}</strong>
-        </p>
+    <section className="staff-dashboard" aria-label="Staff operations control center">
+      <div className="section-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '32px' }}>
+        <div>
+          <h2 className="staff-dashboard__title" style={{ margin: 0 }}>Operations Command</h2>
+          <p className="section-subtitle">
+            Authenticated via <strong>{user.email}</strong>
+          </p>
+        </div>
+        <div style={{ display: 'flex', gap: '8px' }}>
+           <span className="status-badge status-clear">SYSTEMS NOMINAL</span>
+        </div>
       </div>
 
-      {/* Tab navigation */}
-      <div className="dashboard-tabs" role="tablist" aria-label="Dashboard sections">
-        {tabs.map(tab => (
-          <button
-            key={tab.key}
-            role="tab"
-            className={`dashboard-tab ${activeTab === tab.key ? 'dashboard-tab--active' : ''}`}
-            onClick={() => setActiveTab(tab.key)}
-            aria-selected={activeTab === tab.key}
-            aria-controls={`tabpanel-${tab.key}`}
-            id={`tab-${tab.key}`}
-          >
-            <span aria-hidden="true">{tab.icon}</span> {tab.label}
-          </button>
-        ))}
+      {/* MD3 Secondary Tabs */}
+      <div className="md-card" style={{ marginBottom: '32px', borderRadius: '20px', padding: '4px' }}>
+        <div style={{ display: 'flex', gap: '4px' }}>
+          {tabs.map(tab => (
+            <button
+              key={tab.key}
+              className={`nav-link ${activeTab === tab.key ? 'nav-link--active' : ''}`}
+              style={{ flex: 1, justifyContent: 'center', height: '48px', borderRadius: '16px' }}
+              onClick={() => setActiveTab(tab.key)}
+            >
+              <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>{tab.icon}</span>
+              {tab.label}
+            </button>
+          ))}
+        </div>
       </div>
 
-      {/* Tab panels */}
-      <div
-        role="tabpanel"
-        id={`tabpanel-${activeTab}`}
-        aria-labelledby={`tab-${activeTab}`}
-        className="dashboard-panel"
-      >
+      <div className="dashboard-panel">
         {activeTab === 'zones' && <ZoneControl />}
         {activeTab === 'alerts' && <AlertManager />}
         {activeTab === 'ai' && (
-          <ErrorBoundary fallbackMessage="AI recommendations encountered an error. Please try refreshing.">
+          <ErrorBoundary fallbackMessage="Intelligence engine offline.">
             <AIRecommendations />
           </ErrorBoundary>
         )}

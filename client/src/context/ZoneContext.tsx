@@ -76,7 +76,7 @@ export function ZoneProvider({ children }: { children: React.ReactNode }) {
       },
       (err) => {
         // Error surfaced in UI via the error state
-        void err;
+        console.error('Firebase onValue error:', err);
         setError('Failed to connect to live data. Retrying...');
         setLoading(false);
       }

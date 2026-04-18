@@ -38,8 +38,8 @@ export default function LoginForm() {
     <section className="login-section" aria-label="Staff login">
       <div className="login-card">
         <div className="login-header">
-          <span className="login-icon" aria-hidden="true">🔐</span>
-          <h2 className="login-title">Staff Login</h2>
+          <span className="login-icon" aria-hidden="true">🛡️</span>
+          <h2 className="login-title">CrowdShield Staff Login</h2>
           <p className="login-subtitle">
             Sign in to access the operations dashboard
           </p>
@@ -62,7 +62,7 @@ export default function LoginForm() {
               className="login-form__input"
               value={email}
               onChange={e => setEmail(e.target.value)}
-              placeholder="staff@venueflow.app"
+              placeholder="staff@crowdshield.app"
               required
               aria-required="true"
               autoComplete="email"

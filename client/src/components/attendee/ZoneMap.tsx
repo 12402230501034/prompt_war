@@ -3,36 +3,34 @@ import { useZones } from '../../context/ZoneContext';
 import LoadingSpinner from '../shared/LoadingSpinner';
 import { loadGoogleMaps, mapsLoadError } from '../../utils/loadGoogleMaps';
 
-/** Wankhede Stadium center coordinates */
-const WANKHEDE_CENTER = { lat: 18.9388, lng: 72.8254 };
-const MAP_ZOOM = 17;
+const STADIUM_CENTER = { lat: 23.0914, lng: 72.5972 };
+const MAP_ZOOM = 17.5;
 
-/** Status → map marker color */
 const STATUS_COLORS: Record<string, string> = {
-  clear: '#22c55e',
-  moderate: '#eab308',
-  crowded: '#f97316',
-  critical: '#ef4444',
+  clear: '#1E8E3E',
+  moderate: '#F9AB00',
+  crowded: '#E8710A',
+  critical: '#D93025',
 };
 
 /**
- * Interactive Google Maps view of Wankhede Stadium with zone markers.
- * Markers are color-coded by congestion status and update in real-time.
- * Dynamically loads Google Maps JS API with error handling and retry.
+ * CrowdShield — Tactical Overview
+ * Refactored to reuse marker instances for smooth, flicker-free updates.
  */
 export default function ZoneMap() {
   const { zones, loading } = useZones();
   const mapRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<google.maps.Map | null>(null);
-  const markersRef = useRef<google.maps.Marker[]>([]);
+  
+  // Persistent map of markers indexed by zone ID
+  const markersRef = useRef<Map<string, google.maps.Marker>>(new Map());
+  
   const [mapsReady, setMapsReady] = useState(!!window.google?.maps);
   const [mapInited, setMapInited] = useState(false);
   const [mapError, setMapError] = useState<string | null>(null);
 
-  // Load Google Maps dynamically
   useEffect(() => {
     if (loading || mapsReady) return;
-
     loadGoogleMaps()
       .then(() => {
         setMapsReady(true);
@@ -43,45 +41,20 @@ export default function ZoneMap() {
       });
   }, [loading, mapsReady]);
 
-  // Listen for Google Maps auth failures (RefererNotAllowedMapError etc.)
-  useEffect(() => {
-    const handleAuthFailure = () => {
-      setMapError(
-        'Google Maps API key authorization failed (RefererNotAllowedMapError). ' +
-        'Please update the API key\'s HTTP referrer restrictions in the Google Cloud Console ' +
-        'to include this domain.'
-      );
-    };
-
-    // Google Maps calls this global function on auth errors
-    (window as unknown as Record<string, unknown>).gm_authFailure = handleAuthFailure;
-
-    return () => {
-      delete (window as unknown as Record<string, unknown>).gm_authFailure;
-    };
-  }, []);
-
-  // Initialize map
   const initMap = useCallback(() => {
-    if (!mapRef.current || mapInstanceRef.current) return;
-    if (!window.google?.maps) return;
-
+    if (!mapRef.current || mapInstanceRef.current || !window.google?.maps) return;
     mapInstanceRef.current = new google.maps.Map(mapRef.current, {
-      center: WANKHEDE_CENTER,
+      center: STADIUM_CENTER,
       zoom: MAP_ZOOM,
       mapTypeId: 'satellite',
       mapTypeControl: false,
       streetViewControl: false,
       fullscreenControl: true,
       zoomControl: true,
-      styles: [
-        { featureType: 'poi', stylers: [{ visibility: 'off' }] },
-        { featureType: 'transit', stylers: [{ visibility: 'off' }] },
-      ],
+      tilt: 45,
     });
   }, []);
 
-  // Init once Maps is ready
   useEffect(() => {
     if (mapsReady && !mapInstanceRef.current) {
       initMap();
@@ -89,95 +62,90 @@ export default function ZoneMap() {
     }
   }, [mapsReady, initMap]);
 
-  // Update markers when zone data changes
+  // Sync markers with zone data
   useEffect(() => {
     if (!mapInstanceRef.current || zones.length === 0) return;
 
-    // Clear existing markers
-    markersRef.current.forEach(m => m.setMap(null));
-    markersRef.current = [];
+    const currentZoneIds = new Set(zones.map(z => z.id));
+    const activeMarkers = markersRef.current;
 
+    // 1. Remove markers for zones that no longer exist
+    activeMarkers.forEach((marker, id) => {
+      if (!currentZoneIds.has(id)) {
+        marker.setMap(null);
+        activeMarkers.delete(id);
+      }
+    });
+
+    // 2. Add or Update markers
     zones.forEach(zone => {
-      const color = STATUS_COLORS[zone.status] ?? '#6b7280';
-      const pct = zone.capacity > 0
-        ? Math.round((zone.currentOccupancy / zone.capacity) * 100)
-        : 0;
+      const color = STATUS_COLORS[zone.status] ?? '#5F6368';
+      const pct = zone.capacity > 0 ? Math.round((zone.currentOccupancy / zone.capacity) * 100) : 0;
+      
+      const icon = {
+        path: 'M12 21l-1.45-1.45c-5.15-4.65-8.55-7.75-8.55-11.55 0-3.1 2.4-5.5 5.5-5.5 1.75 0 3.4 0.8 4.5 2.1 1.1-1.3 2.75-2.1 4.5-2.1 3.1 0 5.5 2.4 5.5 5.5 0 3.8-3.4 6.9-8.55 11.55l-1.45 1.45z',
+        fillColor: color,
+        fillOpacity: 1,
+        strokeWeight: 2,
+        strokeColor: '#FFFFFF',
+        scale: 1.6,
+        anchor: new google.maps.Point(12, 21),
+      };
 
-      const marker = new google.maps.Marker({
-        map: mapInstanceRef.current!,
-        position: zone.coordinates,
-        title: `${zone.name}: ${zone.status} (${pct}%, ${zone.waitTimeMinutes} min wait)`,
-        icon: {
-          path: google.maps.SymbolPath.CIRCLE,
-          fillColor: color,
-          fillOpacity: 0.9,
-          strokeWeight: 2,
-          strokeColor: '#ffffff',
-          scale: 12,
-        },
-      });
+      if (activeMarkers.has(zone.id)) {
+        // Update existing marker (no DROP animation)
+        const marker = activeMarkers.get(zone.id)!;
+        marker.setIcon(icon);
+        marker.setTitle(zone.name);
+        // Note: Coordinates usually don't move in simulation, but setPosition would be smooth if they did
+        marker.setPosition(zone.coordinates); 
+      } else {
+        // Create new marker (DROP animation only on first appearance)
+        const marker = new google.maps.Marker({
+          map: mapInstanceRef.current!,
+          position: zone.coordinates,
+          title: zone.name,
+          animation: google.maps.Animation.DROP,
+          icon: icon
+        });
 
-      const infoWindow = new google.maps.InfoWindow({
-        content: `
-          <div style="font-family: Inter, sans-serif; padding: 8px; color: #1e293b;">
-            <strong style="font-size: 14px;">${zone.name}</strong><br/>
-            <span style="color: ${color}; font-weight: 600;">● ${zone.status.toUpperCase()}</span><br/>
-            Occupancy: <strong>${pct}%</strong> (${zone.currentOccupancy}/${zone.capacity})<br/>
-            Wait: <strong>${zone.waitTimeMinutes} min</strong>
-          </div>
-        `,
-      });
+        marker.addListener('click', () => {
+          const infoWindow = new google.maps.InfoWindow({
+            content: `
+              <div style="font-family: Roboto, sans-serif; padding: 4px; color: #202124; min-width: 150px;">
+                <div style="font-weight: 500; font-size: 14px; margin-bottom: 4px;">${zone.name}</div>
+                <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 8px;">
+                  <span style="width: 8px; height: 8px; border-radius: 50%; background: ${color};"></span>
+                  <span style="font-size: 12px; color: ${color}; font-weight: 700;">${zone.status.toUpperCase()}</span>
+                </div>
+                <div style="font-size: 12px; color: #5f6368;">
+                  Wait: <strong>${zone.waitTimeMinutes} min</strong><br/>
+                  Occupancy: <strong>${pct}%</strong>
+                </div>
+              </div>
+            `
+          });
+          infoWindow.open(mapInstanceRef.current!, marker);
+        });
 
-      marker.addListener('click', () => {
-        infoWindow.open(mapInstanceRef.current!, marker);
-      });
-
-      markersRef.current.push(marker);
+        activeMarkers.set(zone.id, marker);
+      }
     });
   }, [zones, mapInited]);
 
-  if (loading) {
-    return <LoadingSpinner label="Loading venue map..." />;
-  }
-
   return (
-    <section className="zone-map-container" aria-label="Wankhede Stadium venue map">
-      <h2 className="section-title">Wankhede Stadium — Live Map</h2>
-      <p className="section-subtitle">Zones are color-coded by congestion level. Click a marker for details.</p>
+    <section className="zone-map-container" aria-label="Narendra Modi Stadium venue map">
+      <div className="section-header">
+        <h2 className="section-title">Tactical Overview</h2>
+        <p className="section-subtitle">Real-time telemetry synchronized with Ahmedabad satellite terrain.</p>
+      </div>
 
-      {mapError && (
-        <div className="map-error" role="alert" aria-live="assertive">
-          <span aria-hidden="true" className="map-error__icon">⚠️</span>
-          <div className="map-error__content">
-            <strong>Map Unavailable</strong>
-            <p>{mapError}</p>
-          </div>
-        </div>
-      )}
-
-      {!mapsReady && !mapError && (
-        <div className="map-loading" aria-live="polite">
-          <LoadingSpinner label="Loading Google Maps..." />
-        </div>
-      )}
-
-      <div
-        ref={mapRef}
-        className="zone-map"
-        role="img"
-        aria-label="Interactive map of Wankhede Stadium showing real-time zone congestion levels"
-        tabIndex={0}
-        style={{ display: mapsReady && !mapError ? 'block' : 'none' }}
-      />
-      {/* Accessible legend */}
-      <div className="map-legend" role="list" aria-label="Map color legend">
+      <div ref={mapRef} className="zone-map" style={{ height: '500px', borderRadius: '24px' }} />
+      
+      <div className="map-legend">
         {Object.entries(STATUS_COLORS).map(([status, color]) => (
-          <div key={status} className="map-legend__item" role="listitem">
-            <span
-              className="map-legend__dot"
-              style={{ background: color }}
-              aria-hidden="true"
-            />
+          <div key={status} className="map-legend__item">
+            <span className="map-legend__dot" style={{ background: color }} />
             <span className="map-legend__label">{status.charAt(0).toUpperCase() + status.slice(1)}</span>
           </div>
         ))}

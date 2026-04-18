@@ -2,13 +2,13 @@ import { useState } from 'react';
 import { useZones } from '../../context/ZoneContext';
 import { updateZoneOccupancy } from '../../services/api';
 import StatusBadge from '../shared/StatusBadge';
-import { ZONE_TYPE_ICONS, getOccupancyPercent } from '../../utils/status';
+import { getOccupancyPercent } from '../../utils/status';
 import { formatWaitTime } from '../../utils/formatters';
 import type { Zone } from '../../types';
 
 /**
- * Staff zone control — update occupancy for each zone via slider.
- * Changes propagate in real-time to all connected attendees.
+ * CrowdShield — Zone Control (MD3)
+ * Telemetry adjustment center for venue staff.
  */
 export default function ZoneControl() {
   const { zones, loading } = useZones();
@@ -18,11 +18,10 @@ export default function ZoneControl() {
   const handleOccupancyChange = async (zone: Zone, newOccupancy: number) => {
     setUpdating(zone.id);
     setError(null);
-
     try {
       await updateZoneOccupancy(zone.id, newOccupancy);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Update failed');
+    } catch (err: any) {
+      setError(err.message || 'Update failed');
     } finally {
       setUpdating(null);
     }
@@ -30,76 +29,69 @@ export default function ZoneControl() {
 
   if (loading) return null;
 
+  const symbolMap: Record<string, string> = {
+    gate: 'door_open',
+    food: 'restaurant',
+    restroom: 'wc',
+    stand: 'stadium',
+    security: 'security',
+    exit: 'logout'
+  };
+
   return (
-    <div className="zone-control" aria-label="Zone occupancy controls">
+    <div className="zone-control">
+      <div className="section-header">
+        <h3 className="section-title">Manual Telemetry Override</h3>
+        <p className="section-subtitle">Adjust zone occupancy levels in real-time. Changes sync to all modules.</p>
+      </div>
+
       {error && (
-        <div className="zone-control__error" role="alert">{error}</div>
+        <div className="login-error" style={{ marginBottom: '20px' }}>
+          <span className="material-symbols-outlined">warning</span> {error}
+        </div>
       )}
 
-      <div className="zone-control__grid">
+      <div className="zone-grid">
         {zones.map(zone => {
           const pct = getOccupancyPercent(zone.currentOccupancy, zone.capacity);
           const isUpdating = updating === zone.id;
 
           return (
-            <div
-              key={zone.id}
-              className={`zone-control__card zone-control__card--${zone.status}`}
-              aria-label={`Control for ${zone.name}`}
-            >
-              <div className="zone-control__header">
-                <span aria-hidden="true">{ZONE_TYPE_ICONS[zone.type]}</span>
-                <h3 className="zone-control__name">{zone.name}</h3>
+            <div key={zone.id} className="md-card" style={{ padding: '20px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                  <span className="material-symbols-outlined" style={{ color: 'var(--md-primary)' }}>{symbolMap[zone.type] || 'location_on'}</span>
+                  <div style={{ font: 'var(--md-title-sm)' }}>{zone.name}</div>
+                </div>
                 <StatusBadge status={zone.status} size="sm" />
               </div>
 
-              <div className="zone-control__stats">
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', font: 'var(--md-label-sm)', color: 'var(--md-on-surface-variant)' }}>
+                <span>Occupancy</span>
                 <span>{zone.currentOccupancy.toLocaleString()} / {zone.capacity.toLocaleString()}</span>
-                <span>{pct}%</span>
-                <span>Wait: {formatWaitTime(zone.waitTimeMinutes)}</span>
               </div>
 
-              <div className="zone-control__slider-group">
-                <label
-                  htmlFor={`occupancy-${zone.id}`}
-                  className="sr-only"
-                >
-                  Occupancy for {zone.name}
-                </label>
+              {/* MD3 Range Input Style Override */}
+              <div style={{ marginBottom: '16px' }}>
                 <input
-                  id={`occupancy-${zone.id}`}
                   type="range"
-                  className="zone-control__slider"
+                  style={{ width: '100%', accentColor: 'var(--md-primary)', height: '4px' }}
                   min={0}
                   max={zone.capacity}
-                  step={Math.max(1, Math.floor(zone.capacity / 100))}
                   value={zone.currentOccupancy}
                   onChange={e => handleOccupancyChange(zone, parseInt(e.target.value, 10))}
                   disabled={isUpdating}
-                  aria-valuetext={`${zone.currentOccupancy} of ${zone.capacity} capacity`}
                 />
               </div>
 
-              {/* Occupancy bar */}
-              <div
-                className="zone-control__bar"
-                role="progressbar"
-                aria-valuenow={pct}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-label={`${zone.name} occupancy: ${pct}%`}
-              >
-                <div
-                  className={`zone-control__bar-fill zone-control__bar-fill--${zone.status}`}
-                  style={{ width: `${pct}%` }}
-                />
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ font: 'var(--md-label-lg)', color: 'var(--md-primary)' }}>
+                   {pct}% <span style={{ font: 'var(--md-body-sm)', color: 'var(--md-on-surface-variant)', marginLeft: '4px' }}>Wait: {formatWaitTime(zone.waitTimeMinutes)}</span>
+                </div>
+                {isUpdating && (
+                  <span style={{ font: 'var(--md-label-sm)', color: 'var(--md-primary)', animation: 'pulse 1s infinite' }}>SYNCING...</span>
+                )}
               </div>
-
-              {isUpdating && (
-                <span className="zone-control__updating" aria-live="polite">
-                  Updating...
-                </span>
-              )}
             </div>
           );
         })}

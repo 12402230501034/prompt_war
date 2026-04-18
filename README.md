@@ -1,12 +1,12 @@
-# VenueFlow — Real-time Crowd Intelligence Platform
+# CrowdShield — Real-time Crowd Intelligence Platform
 
 ## Overview
-VenueFlow is a smart, dynamic assistant and live crowd management platform built for large-scale venues, specifically implemented here for **Wankhede Stadium**.
+CrowdShield is a smart, dynamic assistant and live crowd management platform built for large-scale venues, specifically implemented here for **Wankhede Stadium**.
 
 **Chosen Vertical:** Smart Stadium / Venue Crowd Management
 
 ## Approach and Logic
-Large venues suffer from congestion, long wait times, and safety risks during peak events. VenueFlow solves this by aggregating real-time occupancy data across defined zones (gates, food courts, restrooms) and exposing this data through two interfaces:
+Large venues suffer from congestion, long wait times, and safety risks during peak events. CrowdShield solves this by aggregating real-time occupancy data across defined zones (gates, food courts, restrooms) and exposing this data through two interfaces:
 1. **Attendee Interface**: Allows users to see live crowd heatmaps, find the fastest navigation routes using pathfinding algorithms, and ask an AI assistant contextual questions about the venue.
 2. **Staff Interface**: Allows venue management to monitor zones, manually update occupancies, resolve overcrowding alerts, and request AI-generated crowd control strategies.
 
@@ -23,7 +23,7 @@ Large venues suffer from congestion, long wait times, and safety risks during pe
 
 ## Google Services Integration
 
-VenueFlow meaningfully integrates **6 Google Cloud services** across the entire stack:
+CrowdShield meaningfully integrates **6 Google Cloud services** across the entire stack:
 
 | Service | Integration | Files |
 |---------|-------------|-------|
@@ -37,7 +37,7 @@ VenueFlow meaningfully integrates **6 Google Cloud services** across the entire 
 ## Assumptions & Refinements Needed
 To build this prototype within the hackathon time constraints, several assumptions were made:
 - **Data Collection:** We assume the venue has physical IoT sensors (turnstiles, cameras) capable of reporting live occupancy to the API. Currently, this is simulated using a backend "tick" engine for demonstration purposes.
-- **Venue Customization:** While specifically mapped to Wankhede Stadium for this prototype, the core VenueFlow architecture is fully agnostic. It can be instantly customized for any other stadium, airport, or mall simply by adjusting the 6 JSON zones and their respective capacities/coordinates in the database seeder.
+- **Venue Customization:** While specifically mapped to Wankhede Stadium for this prototype, the core CrowdShield architecture is fully agnostic. It can be instantly customized for any other stadium, airport, or mall simply by adjusting the 6 JSON zones and their respective capacities/coordinates in the database seeder.
 - **Stand Mapping:** The polygonal physical boundaries of the stands are currently represented by precise point coordinates on the map. In a fully refined production build, these would be mapped as full geometry polygons on Google Maps.
 - **Refinement:** More historical data would be needed to refine the wait-time exponential growth algorithms for different types of zones (e.g., restrooms vs. entry gates).
 
