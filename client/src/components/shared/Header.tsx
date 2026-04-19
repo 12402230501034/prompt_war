@@ -3,10 +3,10 @@ import { useAuth } from '../../context/AuthContext';
 
 /**
  * CrowdShield Top App Bar — Material Design 3
- * Google-quality horizontal navigation bar with active state indicators.
+ * Role-aware navigation for Tactical Operations and Attendees.
  */
 export default function Header() {
-  const { user, signOut } = useAuth();
+  const { user, role, signOut } = useAuth();
   const location = useLocation();
 
   const isActive = (path: string) => location.pathname === path;
@@ -26,51 +26,25 @@ export default function Header() {
 
         {/* Navigation */}
         <nav className="header-nav" role="navigation" aria-label="Main navigation">
-          <Link
-            to="/"
-            className={`nav-link ${isActive('/') ? 'nav-link--active' : ''}`}
-            aria-current={isActive('/') ? 'page' : undefined}
-          >
-            Venue Map
-          </Link>
-          <Link
-            to="/navigate"
-            className={`nav-link ${isActive('/navigate') ? 'nav-link--active' : ''}`}
-            aria-current={isActive('/navigate') ? 'page' : undefined}
-          >
-            Navigate
-          </Link>
-          <Link
-            to="/ask"
-            className={`nav-link ${isActive('/ask') ? 'nav-link--active' : ''}`}
-            aria-current={isActive('/ask') ? 'page' : undefined}
-          >
-            Ask AI
-          </Link>
-          {user ? (
+          {(!user || role === 'attendee') && (
             <>
-              <Link
-                to="/staff"
-                className={`nav-link nav-link--staff ${isActive('/staff') ? 'nav-link--active' : ''}`}
-                aria-current={isActive('/staff') ? 'page' : undefined}
-              >
-                Dashboard
-              </Link>
-              <button
-                className="nav-button"
-                onClick={signOut}
-                aria-label="Sign out of staff account"
-              >
-                Sign Out
-              </button>
+              <Link to="/" className={`nav-link ${isActive('/') ? 'nav-link--active' : ''}`}>Venue Map</Link>
+              <Link to="/navigate" className={`nav-link ${isActive('/navigate') ? 'nav-link--active' : ''}`}>Navigate</Link>
             </>
+          )}
+
+          {role === 'staff' && (
+            <Link to="/staff" className={`nav-link nav-link--staff ${isActive('/staff') ? 'nav-link--active' : ''}`}>Command Center</Link>
+          )}
+
+          {(role === 'police' || role === 'ambulance' || role === 'volunteer') && (
+            <Link to="/ops" className={`nav-link nav-link--staff ${isActive('/ops') ? 'nav-link--active' : ''}`}>Ops Feed</Link>
+          )}
+
+          {user ? (
+            <button className="nav-button" onClick={signOut}>Sign Out</button>
           ) : (
-            <Link
-              to="/staff/login"
-              className={`nav-link nav-link--staff ${isActive('/staff/login') ? 'nav-link--active' : ''}`}
-            >
-              Staff Login
-            </Link>
+            <Link to="/login" className={`nav-link nav-link--staff ${isActive('/login') ? 'nav-link--active' : ''}`}>Login</Link>
           )}
         </nav>
       </div>

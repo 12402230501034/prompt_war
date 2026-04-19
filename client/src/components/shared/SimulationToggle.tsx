@@ -1,13 +1,16 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 
 const TICK_INTERVAL_MS = 8000;
+const STORAGE_KEY = 'crowdshield_sim_active';
 
 /**
  * CrowdShield — Floating Simulation Toggle (MD3 FAB style)
- * When active, fires POST /api/simulate/tick every 8s.
+ * Persists active state in localStorage across page refreshes.
  */
 export default function SimulationToggle() {
-  const [active, setActive] = useState(false);
+  const [active, setActive] = useState(() => {
+    return localStorage.getItem(STORAGE_KEY) === 'true';
+  });
   const [tickCount, setTickCount] = useState(0);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -16,9 +19,16 @@ export default function SimulationToggle() {
       await fetch('/api/simulate/tick', { method: 'POST' });
       setTickCount(prev => prev + 1);
     } catch {
-      // Silently ignore
+      // Silently ignore connectivity issues during background simulation
     }
   }, []);
+
+  const toggleSimulation = (e: React.MouseEvent) => {
+    e.preventDefault();
+    const newState = !active;
+    setActive(newState);
+    localStorage.setItem(STORAGE_KEY, String(newState));
+  };
 
   useEffect(() => {
     if (active) {
@@ -37,13 +47,39 @@ export default function SimulationToggle() {
 
   return (
     <button
+      type="button"
       className={`simulation-toggle ${active ? 'simulation-toggle--active' : ''}`}
-      onClick={() => setActive(prev => !prev)}
+      onClick={toggleSimulation}
       aria-label={active ? 'Stop live simulation' : 'Start live simulation'}
       title={active ? `Simulation running (${tickCount} ticks)` : 'Start live demo simulation'}
+      style={{
+        position: 'fixed',
+        bottom: '24px',
+        right: '24px',
+        zIndex: 1000,
+        display: 'flex',
+        alignItems: 'center',
+        gap: '8px',
+        padding: '12px 20px',
+        borderRadius: '99px',
+        border: 'none',
+        background: active ? 'var(--md-error-container)' : 'var(--md-primary)',
+        color: active ? 'var(--md-error)' : 'white',
+        font: 'var(--md-label-lg)',
+        fontWeight: '700',
+        boxShadow: 'var(--md-elevation-3)',
+        cursor: 'pointer',
+        transition: 'all 0.3s cubic-bezier(0.2, 0, 0, 1)'
+      }}
     >
-      <span className="simulation-toggle__dot" aria-hidden="true" />
-      {active ? `Active · ${tickCount} ticks` : 'Start Demo'}
+      <span className="simulation-toggle__dot" style={{
+        width: '10px',
+        height: '10px',
+        borderRadius: '50%',
+        background: active ? 'var(--md-error)' : 'rgba(255,255,255,0.8)',
+        animation: active ? 'pulse 2s infinite' : 'none'
+      }} />
+      {active ? `Simulation Live (${tickCount})` : 'Start Demo'}
     </button>
   );
 }

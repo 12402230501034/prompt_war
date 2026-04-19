@@ -156,9 +156,19 @@ body {
 .app-main {
   flex: 1;
   width: 100%;
-  max-width: 1200px;
+  padding-bottom: 120px; /* Space for simulation toggle */
+}
+
+.md-container {
+  max-width: 1240px;
   margin: 0 auto;
-  padding: var(--sp-6) var(--sp-4);
+  padding: 0 var(--sp-8);
+}
+
+@media (max-width: 600px) {
+  .md-container {
+    padding: 0 var(--sp-4);
+  }
 }
 
 /* ─── Page enter animation ─── */
@@ -363,7 +373,8 @@ body {
   border: 1px solid var(--md-outline-variant);
   box-shadow: var(--md-elevation-1);
   overflow: hidden;
-  margin-bottom: var(--sp-6);
+  margin-top: 40px;
+  margin-bottom: 48px;
   position: relative;
 }
 
@@ -743,7 +754,7 @@ body {
 }
 
 /* ─── Zone Map ─── */
-.zone-map-container { margin-bottom: var(--sp-8); }
+.zone-map-container { margin-bottom: 48px; }
 
 .zone-map {
   width: 100%;

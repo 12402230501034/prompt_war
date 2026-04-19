@@ -1,73 +1,75 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
-import { AuthProvider } from './context/AuthContext';
-import { ZoneProvider } from './context/ZoneContext';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import Header from './components/shared/Header';
-import ErrorBoundary from './components/shared/ErrorBoundary';
-import SimulationToggle from './components/shared/SimulationToggle';
 import HeroBanner from './components/attendee/HeroBanner';
 import ZoneMap from './components/attendee/ZoneMap';
-import ZoneStatusGrid from './components/attendee/ZoneStatusGrid';
-import NavigationPanel from './components/attendee/NavigationPanel';
+import ZoneStatusCard from './components/attendee/ZoneStatusCard';
 import AIChatPanel from './components/attendee/AIChatPanel';
-import LoginForm from './components/staff/LoginForm';
+import NavigationPanel from './components/attendee/NavigationPanel';
 import StaffDashboard from './components/staff/StaffDashboard';
+import OperationsDashboard from './components/staff/OperationsDashboard';
+import AttendeeDashboard from './components/attendee/AttendeeDashboard';
+import LoginForm from './components/staff/LoginForm';
+import SimulationToggle from './components/shared/SimulationToggle';
+import MockDataPage from './components/staff/MockDataPage';
+import { ZoneProvider, useZones } from './context/ZoneContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import './App.css';
 
-/**
- * CrowdShield — Root application component.
- * Routes: / | /navigate | /ask | /staff/login | /staff
- */
-export default function App() {
+function PrivateRoute({ children, allowedRoles }: { children: React.ReactNode, allowedRoles?: string[] }) {
+  const { user, role, loading } = useAuth();
+  if (loading) return null;
+  if (!user) return <Navigate to="/login" replace />;
+  if (allowedRoles && role && !allowedRoles.includes(role)) return <Navigate to="/" replace />;
+  return <>{children}</>;
+}
+
+function LandingPage() {
+  const { zones } = useZones();
   return (
-    <BrowserRouter>
-      <AuthProvider>
-        <ZoneProvider>
-          <div className="app">
-            <a href="#main-content" className="skip-link">
-              Skip to main content
-            </a>
-            <Header />
-            <main className="app-main" id="main-content">
-              <Routes>
-                <Route path="/" element={
-                  <div className="attendee-home">
-                    <HeroBanner />
-                    <ZoneMap />
-                    <ZoneStatusGrid />
-                  </div>
-                } />
-                <Route path="/navigate" element={<NavigationPanel />} />
-                <Route path="/ask" element={
-                  <ErrorBoundary fallbackMessage="AI chat encountered an error.">
-                    <AIChatPanel />
-                  </ErrorBoundary>
-                } />
-                <Route path="/staff/login" element={<LoginForm />} />
-                <Route path="/staff" element={<StaffDashboard />} />
-              </Routes>
-            </main>
-
-            <footer className="app-footer" role="contentinfo">
-              <div className="footer-content">
-                <div className="footer-brand">
-                  <span className="footer-logo">🛡️ CrowdShield</span>
-                  <p>Real-time crowd intelligence, Google-grade.</p>
-                </div>
-                <div className="footer-links">
-                  <a href="https://console.cloud.google.com/" target="_blank" rel="noreferrer" className="footer-link">Google Cloud</a>
-                  <a href="https://firebase.google.com" target="_blank" rel="noreferrer" className="footer-link">Firebase</a>
-                  <a href="https://github.com/pranavg21/crowdshield" target="_blank" rel="noreferrer" className="footer-link">GitHub</a>
-                </div>
-              </div>
-              <div className="footer-bottom">
-                <p>© 2026 CrowdShield — Built for Google PromptWars</p>
-              </div>
-            </footer>
-
-            <SimulationToggle />
+    <main className="attendee-view">
+      <HeroBanner />
+      <div className="md-container">
+        <ZoneMap />
+        <section className="grid-layout" style={{ marginTop: '40px' }}>
+          <div className="zone-grid">
+            {zones.map(zone => <ZoneStatusCard key={zone.id} zone={zone} />)}
           </div>
-        </ZoneProvider>
-      </AuthProvider>
-    </BrowserRouter>
+          <div className="ai-sidebar">
+            <AIChatPanel />
+          </div>
+        </section>
+      </div>
+    </main>
   );
 }
+
+function App() {
+  return (
+    <AuthProvider>
+      <ZoneProvider>
+        <Router>
+          <div className="app-shell">
+            <Header />
+            <Routes>
+              {/* Public/Root Route */}
+              <Route path="/" element={<LandingPage />} />
+              <Route path="/login" element={<LoginForm />} />
+              <Route path="/navigate" element={<NavigationPanel />} />
+              
+              {/* Role-Specific Private Routes */}
+              <Route path="/dashboard" element={<AttendeeDashboard />} />
+              <Route path="/staff" element={<PrivateRoute allowedRoles={['staff']}><StaffDashboard /></PrivateRoute>} />
+              <Route path="/staff/mock" element={<PrivateRoute allowedRoles={['staff']}><MockDataPage /></PrivateRoute>} />
+              <Route path="/ops" element={<PrivateRoute allowedRoles={['police', 'ambulance', 'volunteer']}><OperationsDashboard /></PrivateRoute>} />
+              
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+            <SimulationToggle />
+          </div>
+        </Router>
+      </ZoneProvider>
+    </AuthProvider>
+  );
+}
+
+export default App;

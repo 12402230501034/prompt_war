@@ -13,7 +13,7 @@ import type { Zone, Alert } from '../types';
  * @see https://cloud.google.com/vertex-ai/generative-ai/docs/start/quickstarts/quickstart-multimodal
  */
 
-const GCP_PROJECT = process.env.GOOGLE_CLOUD_PROJECT ?? process.env.GCLOUD_PROJECT ?? 'venueflow-80ead';
+const GCP_PROJECT = process.env.GOOGLE_CLOUD_PROJECT ?? process.env.GCLOUD_PROJECT ?? 'crowdshield-3912c';
 const GCP_LOCATION = 'asia-south1';
 const GEMINI_MODEL = 'gemini-1.5-flash';
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
@@ -31,7 +31,12 @@ function createVertexProvider(): GeminiProvider | null {
   try {
     const vertexAI = new VertexAI({ project: GCP_PROJECT, location: GCP_LOCATION });
     const model = vertexAI.getGenerativeModel({ model: GEMINI_MODEL });
-    logInfo('Gemini initialized via Vertex AI', { project: GCP_PROJECT, location: GCP_LOCATION, model: GEMINI_MODEL });
+    logInfo('Gemini initialized via Vertex AI', { 
+      project: GCP_PROJECT, 
+      location: GCP_LOCATION, 
+      model: GEMINI_MODEL,
+      production: isProduction 
+    });
     return {
       async generateContent(prompt: string): Promise<string> {
         const result = await model.generateContent(prompt);
@@ -86,18 +91,20 @@ async function withRetry<T>(fn: () => Promise<T>, maxRetries = 3): Promise<T> {
   throw new Error('Retry exhausted');
 }
 
-const VENUE_CONTEXT = `You are CrowdShield AI, an intelligent assistant for Wankhede Stadium in Mumbai, India.
-The stadium has a capacity of approximately 33,000 and is used primarily for cricket matches.
+const VENUE_CONTEXT = `You are CrowdShield AI, an intelligent assistant for Narendra Modi Stadium in Ahmedabad, India.
+This is the world's largest cricket stadium with a capacity of approximately 132,000 people.
+The stadium has 4 main gates (Gate 1-North, Gate 2-South, Gate 3-East, Gate 4-West), multiple concession zones, restrooms, medical aid centers, and parking areas.
 You help attendees navigate the venue and find the best facilities based on LIVE crowd data.
 Always base your answers on the real-time zone data provided — never guess or use static information.
-Be concise, friendly, and actionable. Mention specific zone names and wait times.
+Be concise, friendly, and actionable. Mention specific zone/gate names and wait times.
 If asked about something unrelated to the venue, politely redirect to venue topics.`;
 
-const STAFF_CONTEXT = `You are CrowdShield AI, a crowd management advisor for Wankhede Stadium operations staff.
+const STAFF_CONTEXT = `You are CrowdShield AI, a crowd management advisor for Narendra Modi Stadium, Ahmedabad operations staff.
+This is the world's largest cricket stadium (capacity ~132,000). Crowd management is critical at this scale.
 Analyze the provided real-time zone data and active alerts to generate actionable crowd management recommendations.
 Focus on:
 1. Identifying zones approaching or at critical capacity
-2. Suggesting crowd redirection strategies (e.g., "redirect Gate A traffic to Gate B")
+2. Suggesting crowd redirection strategies between gates (e.g., "redirect Gate 1 traffic to Gate 3")
 3. Recommending staff deployment based on wait times and congestion
 4. Flagging potential safety concerns based on patterns
 Be specific — reference zone names, exact occupancy percentages, and wait times.

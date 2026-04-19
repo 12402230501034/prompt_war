@@ -1,149 +1,185 @@
-import { useState, useMemo, useEffect, useRef, useCallback, type FormEvent } from 'react';
-import { useZones } from '../../context/ZoneContext';
-import { navigateZones } from '../../services/api';
-import StatusBadge from '../shared/StatusBadge';
-import LoadingSpinner from '../shared/LoadingSpinner';
-import { ZONE_TYPE_LABELS } from '../../utils/status';
-import { formatWaitTime } from '../../utils/formatters';
+import { useState, useMemo, useEffect, useRef, type FormEvent } from 'react';
 import { loadGoogleMaps } from '../../utils/loadGoogleMaps';
-import type { NavigationResult } from '../../types';
 
 const STADIUM_CENTER = { lat: 23.0914, lng: 72.5972 };
 
-/**
- * CrowdShield — Technical Tactical Routing
- * Pathfinding follows realistic concourse waypoints around Narendra Modi Stadium.
- */
+// Graph coordinates around Narendra Modi Stadium
+const NODES: Record<string, { lat: number; lng: number }> = {
+  gate_north: { lat: 23.0927, lng: 72.5972 },
+  gate_south: { lat: 23.0901, lng: 72.5972 },
+  gate_east: { lat: 23.0914, lng: 72.5985 },
+  gate_west: { lat: 23.0914, lng: 72.5959 },
+  medical_center: { lat: 23.0922, lng: 72.5963 },
+
+  n_conc: { lat: 23.0923, lng: 72.5972 },
+  ne_conc: { lat: 23.0920, lng: 72.5980 },
+  e_conc: { lat: 23.0914, lng: 72.5982 },
+  se_conc: { lat: 23.0908, lng: 72.5980 },
+  s_conc: { lat: 23.0905, lng: 72.5972 },
+  sw_conc: { lat: 23.0908, lng: 72.5964 },
+  w_conc: { lat: 23.0914, lng: 72.5962 },
+  nw_conc: { lat: 23.0920, lng: 72.5964 },
+
+  A: { lat: 23.0919, lng: 72.5972 },
+  B: { lat: 23.0917, lng: 72.5977 },
+  C: { lat: 23.0914, lng: 72.5979 },
+  D: { lat: 23.0911, lng: 72.5977 },
+  E: { lat: 23.0909, lng: 72.5972 },
+  F: { lat: 23.0911, lng: 72.5967 },
+  G: { lat: 23.0914, lng: 72.5965 },
+  H: { lat: 23.0917, lng: 72.5967 },
+};
+
+const GRAPH: Record<string, Record<string, number>> = {
+  gate_north: { n_conc: 1 },
+  gate_south: { s_conc: 1 },
+  gate_east: { e_conc: 1 },
+  gate_west: { w_conc: 1 },
+  medical_center: { nw_conc: 1 },
+
+  n_conc: { gate_north: 1, ne_conc: 1, nw_conc: 1, A: 2 },
+  ne_conc: { n_conc: 1, e_conc: 1, B: 2 },
+  e_conc: { gate_east: 1, ne_conc: 1, se_conc: 1, C: 2 },
+  se_conc: { e_conc: 1, s_conc: 1, D: 2 },
+  s_conc: { gate_south: 1, se_conc: 1, sw_conc: 1, E: 2 },
+  sw_conc: { s_conc: 1, w_conc: 1, F: 2 },
+  w_conc: { gate_west: 1, sw_conc: 1, nw_conc: 1, G: 2 },
+  nw_conc: { w_conc: 1, n_conc: 1, medical_center: 1, H: 2 },
+
+  A: { n_conc: 2 },
+  B: { ne_conc: 2 },
+  C: { e_conc: 2 },
+  D: { se_conc: 2 },
+  E: { s_conc: 2 },
+  F: { sw_conc: 2 },
+  G: { w_conc: 2 },
+  H: { nw_conc: 2 },
+};
+
+function dijkstra(start: string, end: string): string[] {
+  if (!GRAPH[start] || !GRAPH[end]) return [];
+  const distances: Record<string, number> = {};
+  const previous: Record<string, string | null> = {};
+  const unvisited = new Set(Object.keys(GRAPH));
+
+  for (const node of Object.keys(GRAPH)) {
+    distances[node] = Infinity;
+    previous[node] = null;
+  }
+  distances[start] = 0;
+
+  while (unvisited.size > 0) {
+    let closestNode = '';
+    let shortestDistance = Infinity;
+
+    for (const node of unvisited) {
+      if (distances[node] < shortestDistance) {
+        shortestDistance = distances[node];
+        closestNode = node;
+      }
+    }
+
+    if (closestNode === '' || closestNode === end) break;
+    unvisited.delete(closestNode);
+
+    for (const neighbor in GRAPH[closestNode]) {
+      const alt = distances[closestNode] + GRAPH[closestNode][neighbor];
+      if (alt < distances[neighbor]) {
+        distances[neighbor] = alt;
+        previous[neighbor] = closestNode;
+      }
+    }
+  }
+
+  const path: string[] = [];
+  let curr: string | null = end;
+  while (curr) {
+    path.unshift(curr);
+    curr = previous[curr];
+  }
+  if (path[0] === start) return path;
+  return [];
+}
+
+const SECTIONS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+const DESTINATIONS = [
+  { id: 'gate_north', label: 'Gate 1 – North' },
+  { id: 'gate_south', label: 'Gate 2 – South' },
+  { id: 'gate_east', label: 'Gate 3 – East' },
+  { id: 'gate_west', label: 'Gate 4 – West' },
+  { id: 'medical_center', label: 'Medical Center' }
+];
+
 export default function NavigationPanel() {
-  const { zones, loading: zonesLoading } = useZones();
-  const [startZone, setStartZone] = useState('');
-  const [endZone, setEndZone] = useState('');
-  const [result, setResult] = useState<NavigationResult | null>(null);
-  const [navLoading, setNavLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [startZone, setStartZone] = useState('A');
+  const [endZone, setEndZone] = useState('gate_south');
   const [mapsReady, setMapsReady] = useState(!!window.google?.maps);
 
   const mapRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<google.maps.Map | null>(null);
-  const markersRef = useRef<Map<number, google.maps.Marker>>(new Map());
   const polylineRef = useRef<google.maps.Polyline | null>(null);
-
-  // Filter out wayports from selection menus - users only navigate to real destinations
-  const selectableZones = useMemo(() =>
-    zones.filter(z => z.type !== 'waypoint').sort((a, b) => a.name.localeCompare(b.name)),
-    [zones]
-  );
-
-  const zoneMap = useMemo(() => {
-    const m = new Map<string, { lat: number; lng: number; status: string; name: string }>();
-    zones.forEach(z => m.set(z.id, { lat: z.coordinates.lat, lng: z.coordinates.lng, status: z.status, name: z.name }));
-    return m;
-  }, [zones]);
+  const startMarkerRef = useRef<google.maps.Marker | null>(null);
+  const endMarkerRef = useRef<google.maps.Marker | null>(null);
 
   useEffect(() => {
     if (mapsReady) return;
-    loadGoogleMaps().then(() => setMapsReady(true)).catch(() => {});
+    loadGoogleMaps().then(() => setMapsReady(true)).catch(console.error);
   }, [mapsReady]);
 
-  const initMap = useCallback(() => {
-    if (!mapRef.current || mapInstanceRef.current || !window.google?.maps) return;
-    mapInstanceRef.current = new google.maps.Map(mapRef.current, {
-      center: STADIUM_CENTER,
-      zoom: 17,
-      mapTypeId: 'satellite',
-      mapTypeControl: false,
-      streetViewControl: false,
-      fullscreenControl: false,
-      zoomControl: true,
-      tilt: 45,
-      heading: 15,
-      styles: [{ featureType: 'all', elementType: 'all', stylers: [{ saturation: -100 }, { lightness: -20 }] }]
-    });
-  }, []);
+  const pathNodes = useMemo(() => dijkstra(startZone, endZone), [startZone, endZone]);
+  const pathCoords = useMemo(() => pathNodes.map(n => NODES[n]), [pathNodes]);
 
   useEffect(() => {
-    if (mapsReady && !mapInstanceRef.current) initMap();
-  }, [mapsReady, initMap]);
+    if (!mapsReady || !mapRef.current) return;
 
-  useEffect(() => {
-    if (!mapInstanceRef.current) return;
-
-    if (!result || result.path.length === 0) {
-      markersRef.current.forEach(m => m.setMap(null));
-      markersRef.current.clear();
-      if (polylineRef.current) { polylineRef.current.setMap(null); polylineRef.current = null; }
-      return;
+    if (!mapInstanceRef.current) {
+      mapInstanceRef.current = new google.maps.Map(mapRef.current, {
+        center: STADIUM_CENTER,
+        zoom: 17.5,
+        mapTypeId: 'satellite',
+        mapTypeControl: false,
+        streetViewControl: false,
+        fullscreenControl: false,
+        tilt: 45,
+        heading: 15,
+      });
     }
 
-    const pathCoords: google.maps.LatLngLiteral[] = [];
-    const activeMarkers = markersRef.current;
+    const map = mapInstanceRef.current;
 
-    result.path.forEach((step, index) => {
-      const coords = zoneMap.get(step.zoneId);
-      if (!coords) return;
-      pathCoords.push({ lat: coords.lat, lng: coords.lng });
+    if (polylineRef.current) polylineRef.current.setMap(null);
+    if (startMarkerRef.current) startMarkerRef.current.setMap(null);
+    if (endMarkerRef.current) endMarkerRef.current.setMap(null);
 
-      const isTerminal = index === 0 || index === result.path.length - 1;
-      
-      // Technical dot style for markers
-      const icon = {
-        path: google.maps.SymbolPath.CIRCLE,
-        fillColor: isTerminal ? '#FFFFFF' : '#1A73E8',
-        fillOpacity: 1,
-        strokeWeight: 2,
-        strokeColor: '#1A73E8',
-        scale: isTerminal ? 8 : 4,
-      };
+    if (pathCoords.length > 0) {
+      polylineRef.current = new google.maps.Polyline({
+        path: pathCoords,
+        geodesic: true,
+        strokeColor: '#00E5FF',
+        strokeOpacity: 0.9,
+        strokeWeight: 6,
+        map: map,
+      });
 
-      if (activeMarkers.has(index)) {
-        const marker = activeMarkers.get(index)!;
-        marker.setPosition({ lat: coords.lat, lng: coords.lng });
-        marker.setIcon(icon);
-      } else {
-        const marker = new google.maps.Marker({
-          map: mapInstanceRef.current!,
-          position: { lat: coords.lat, lng: coords.lng },
-          icon: icon,
-          zIndex: isTerminal ? 100 : 50
-        });
-        activeMarkers.set(index, marker);
-      }
-    });
+      startMarkerRef.current = new google.maps.Marker({
+        position: pathCoords[0],
+        map: map,
+        title: 'Start',
+        icon: 'http://maps.google.com/mapfiles/ms/icons/green-dot.png',
+      });
 
-    if (pathCoords.length >= 2) {
-      if (polylineRef.current) {
-        polylineRef.current.setPath(pathCoords);
-      } else {
-        polylineRef.current = new google.maps.Polyline({
-          path: pathCoords,
-          strokeColor: '#00E5FF', // Technical neon cyan
-          strokeOpacity: 1,
-          strokeWeight: 5,
-          map: mapInstanceRef.current!,
-          geodesic: true,
-          zIndex: 75
-        });
-      }
-      
+      endMarkerRef.current = new google.maps.Marker({
+        position: pathCoords[pathCoords.length - 1],
+        map: map,
+        title: 'Destination',
+        icon: 'http://maps.google.com/mapfiles/ms/icons/red-dot.png',
+      });
+
       const bounds = new google.maps.LatLngBounds();
       pathCoords.forEach(c => bounds.extend(c));
-      mapInstanceRef.current!.fitBounds(bounds, 80);
+      map.fitBounds(bounds, 80);
     }
-  }, [result, zoneMap]);
-
-  const handleNavigate = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!startZone || !endZone) return;
-    setNavLoading(true); setError(null);
-    try {
-      const navResult = await navigateZones(startZone, endZone);
-      setResult(navResult);
-    } catch (err: any) {
-      setError(err.message || 'Routing error');
-    } finally { setNavLoading(false); }
-  };
-
-  if (zonesLoading) return <LoadingSpinner label="Calibrating venue graph..." />;
+  }, [mapsReady, pathCoords]);
 
   return (
     <section className="navigation-panel" aria-label="CrowdShield navigation">
@@ -153,55 +189,35 @@ export default function NavigationPanel() {
       </div>
 
       <div className="md-card nav-form" style={{ borderRadius: '24px' }}>
-        <form onSubmit={handleNavigate} className="navigator">
+        <div className="navigator">
           <div className="nav-form__fields">
             <div className="nav-form__field">
-              <label htmlFor="nav-start" className="nav-form__label">Origin</label>
-              <select id="nav-start" className="nav-form__select" value={startZone} onChange={e => setStartZone(e.target.value)} required>
-                <option value="">Choose entrance</option>
-                {selectableZones.map(z => (<option key={z.id} value={z.id}>{z.name}</option>))}
+              <label htmlFor="nav-start" className="nav-form__label">Origin Section</label>
+              <select id="nav-start" className="nav-form__select" value={startZone} onChange={e => setStartZone(e.target.value)}>
+                {SECTIONS.map(s => (<option key={s} value={s}>Section {s}</option>))}
               </select>
             </div>
             <div className="nav-form__field">
-              <label htmlFor="nav-end" className="nav-form__label">Target</label>
-              <select id="nav-end" className="nav-form__select" value={endZone} onChange={e => setEndZone(e.target.value)} required>
-                <option value="">Choose destination</option>
-                {selectableZones.map(z => (<option key={z.id} value={z.id}>{z.name}</option>))}
+              <label htmlFor="nav-end" className="nav-form__label">Target Destination</label>
+              <select id="nav-end" className="nav-form__select" value={endZone} onChange={e => setEndZone(e.target.value)}>
+                {DESTINATIONS.map(d => (<option key={d.id} value={d.id}>{d.label}</option>))}
               </select>
             </div>
           </div>
-          <div className="nav-form__submit-row">
-            <button type="submit" className="btn-filled" style={{ minWidth: '200px' }} disabled={navLoading || !startZone || !endZone}>
-              <span className="material-symbols-outlined">analytics</span>
-              {navLoading ? 'Computing Flow...' : 'Optimize Route'}
-            </button>
-          </div>
-        </form>
+        </div>
       </div>
 
-      <div className="nav-map-container" style={{ height: '500px', borderRadius: '24px', position: 'relative shadow' }}>
-        <div ref={mapRef} className="nav-map" />
+      <div className="nav-map-container" style={{ height: '500px', borderRadius: '24px', position: 'relative', marginTop: '24px', overflow: 'hidden' }}>
+        {!mapsReady && (
+          <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#e0e0e0' }}>
+            Loading tactical map engine...
+          </div>
+        )}
+        <div ref={mapRef} className="nav-map" style={{ width: '100%', height: '100%' }} />
         <div style={{ position: 'absolute', top: '12px', right: '12px', background: 'rgba(0,0,0,0.6)', padding: '8px 12px', borderRadius: '8px', color: '#00E5FF', fontSize: '12px', fontFamily: 'monospace', backdropFilter: 'blur(4px)' }}>
           SECURE TACTICAL OVERLAY v4.0
         </div>
       </div>
-
-      {result && (
-        <div className="nav-path-list" style={{ marginTop: '24px' }}>
-          {result.path.filter(s => zones.find(z => z.id === s.zoneId)?.type !== 'waypoint').map((step, index) => (
-            <div key={step.zoneId} style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '16px', borderBottom: '1px solid var(--md-outline-variant)' }}>
-               <div style={{ width: '24px', height: '24px', borderRadius: '50%', background: 'var(--md-primary)', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', fontWeight: '700' }}>
-                 {index + 1}
-               </div>
-               <div style={{ flex: 1 }}>
-                 <div style={{ fontWeight: '500', color: 'var(--md-on-surface)' }}>{step.zoneName}</div>
-                 <div style={{ fontSize: '12px', opacity: 0.7 }}>{formatWaitTime(step.waitTimeMinutes)} wait</div>
-               </div>
-               <StatusBadge status={step.status} size="sm" />
-            </div>
-          ))}
-        </div>
-      )}
     </section>
   );
 }

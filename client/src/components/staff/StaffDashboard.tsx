@@ -4,10 +4,11 @@ import { Navigate } from 'react-router-dom';
 import ZoneControl from './ZoneControl';
 import AlertManager from './AlertManager';
 import AIRecommendations from './AIRecommendations';
+import ComplaintsManager from './ComplaintsManager';
 import ErrorBoundary from '../shared/ErrorBoundary';
 import LoadingSpinner from '../shared/LoadingSpinner';
 
-type TabKey = 'zones' | 'alerts' | 'ai';
+type TabKey = 'zones' | 'alerts' | 'complaints' | 'ai';
 
 /**
  * CrowdShield — Operations Control Center (Staff Dashboard)
@@ -23,7 +24,8 @@ export default function StaffDashboard() {
   const tabs: Array<{ key: TabKey; label: string; icon: string }> = [
     { key: 'zones', label: 'Zones', icon: 'monitoring' },
     { key: 'alerts', label: 'Active Alerts', icon: 'notifications_active' },
-    { key: 'ai', label: 'AI Intelligence', icon: 'auto_awesome' },
+    { key: 'complaints', label: 'AI Intelligence Tickets', icon: 'support_agent' },
+    { key: 'ai', label: 'AI Planning', icon: 'auto_awesome' },
   ];
 
   return (
@@ -60,6 +62,7 @@ export default function StaffDashboard() {
       <div className="dashboard-panel">
         {activeTab === 'zones' && <ZoneControl />}
         {activeTab === 'alerts' && <AlertManager />}
+        {activeTab === 'complaints' && <ComplaintsManager />}
         {activeTab === 'ai' && (
           <ErrorBoundary fallbackMessage="Intelligence engine offline.">
             <AIRecommendations />

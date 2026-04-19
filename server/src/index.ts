@@ -8,6 +8,7 @@ import alertRoutes from './routes/alerts';
 import aiRoutes from './routes/ai';
 import healthRoutes from './routes/health';
 import simulateRoutes from './routes/simulate';
+import ticketRoutes from './routes/tickets';
 import { logInfo, logError } from './services/logger';
 
 const app = express();
@@ -37,6 +38,7 @@ app.use('/api/zones', zoneRoutes);
 app.use('/api/alerts', alertRoutes);
 app.use('/api/ai', aiRoutes);
 app.use('/api/simulate', simulateRoutes);
+app.use('/api/tickets', ticketRoutes);
 
 // ─── Serve static frontend in production ───
 if (process.env.NODE_ENV === 'production') {
