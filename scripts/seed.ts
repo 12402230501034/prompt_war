@@ -1,7 +1,6 @@
 /**
- * CrowdShield Seed Script — Narendra Modi Stadium
- * Populates Firebase Realtime Database with 6 realistic zones for
- * Narendra Modi Stadium, Ahmedabad.
+ * CrowdShield Seed Script — Narendra Modi Stadium (Tactical Graph)
+ * Defines a realistic walking graph around the stadium walkways.
  */
 
 import * as admin from 'firebase-admin';
@@ -28,7 +27,8 @@ admin.initializeApp({
 const db = admin.database();
 
 /**
- * Narendra Modi Stadium zone layout (Approximate)
+ * Realistic Tactical Graph for Narendra Modi Stadium
+ * We add waypoints (wp-) to force navigation around the bowl rather than through it.
  */
 
 interface ZoneData {
@@ -41,53 +41,88 @@ interface ZoneData {
 }
 
 const zones: Record<string, ZoneData> = {
+  // --- Main Destinations ---
   'zone-north-entry': {
-    name: 'North Entry (Gate 1)',
+    name: 'North West Entry (Gate 1)',
     type: 'gate',
     capacity: 12000,
-    currentOccupancy: 4800,
+    currentOccupancy: 3200,
     coordinates: { lat: 23.0927, lng: 72.5955 },
-    adjacentZones: ['zone-west-concession', 'zone-north-restroom'],
+    adjacentZones: ['wp-north-concourse', 'wp-west-concourse'],
   },
   'zone-south-entry': {
-    name: 'South Entry (Gate 2)',
+    name: 'South East Entry (Gate 2)',
     type: 'gate',
     capacity: 15000,
-    currentOccupancy: 11250,
+    currentOccupancy: 8100,
     coordinates: { lat: 23.0898, lng: 72.5992 },
-    adjacentZones: ['zone-east-concession', 'zone-south-restroom'],
+    adjacentZones: ['wp-south-concourse', 'wp-east-concourse'],
   },
-  'zone-east-concession': {
+  'zone-east-food': {
     name: 'East Stand Food Court',
     type: 'food',
     capacity: 5000,
-    currentOccupancy: 3000,
+    currentOccupancy: 1500,
     coordinates: { lat: 23.0915, lng: 72.6000 },
-    adjacentZones: ['zone-south-entry', 'zone-south-restroom'],
+    adjacentZones: ['wp-east-concourse'],
   },
-  'zone-west-concession': {
+  'zone-west-food': {
     name: 'West Stand Food Court',
     type: 'food',
     capacity: 4500,
-    currentOccupancy: 3825,
+    currentOccupancy: 3600,
     coordinates: { lat: 23.0912, lng: 72.5945 },
-    adjacentZones: ['zone-north-entry', 'zone-north-restroom'],
+    adjacentZones: ['wp-west-concourse'],
   },
   'zone-north-restroom': {
     name: 'North Pavilion Restrooms',
     type: 'restroom',
     capacity: 2000,
-    currentOccupancy: 1000,
+    currentOccupancy: 400,
     coordinates: { lat: 23.0930, lng: 72.5975 },
-    adjacentZones: ['zone-north-entry', 'zone-west-concession'],
+    adjacentZones: ['wp-north-concourse'],
   },
   'zone-south-restroom': {
     name: 'South Pavilion Restrooms',
     type: 'restroom',
     capacity: 2200,
-    currentOccupancy: 1980,
+    currentOccupancy: 1800,
     coordinates: { lat: 23.0895, lng: 72.5975 },
-    adjacentZones: ['zone-south-entry', 'zone-east-concession'],
+    adjacentZones: ['wp-south-concourse'],
+  },
+
+  // --- Tactical Waypoints (Walking Paths) ---
+  'wp-north-concourse': {
+    name: 'North Walkway WP',
+    type: 'waypoint',
+    capacity: 100000, // Effectively infinite for routing
+    currentOccupancy: 10,
+    coordinates: { lat: 23.0922, lng: 72.5975 },
+    adjacentZones: ['zone-north-entry', 'zone-north-restroom', 'wp-east-concourse', 'wp-west-concourse'],
+  },
+  'wp-south-concourse': {
+    name: 'South Walkway WP',
+    type: 'waypoint',
+    capacity: 100000,
+    currentOccupancy: 20,
+    coordinates: { lat: 23.0903, lng: 72.5975 },
+    adjacentZones: ['zone-south-entry', 'zone-south-restroom', 'wp-east-concourse', 'wp-west-concourse'],
+  },
+  'wp-east-concourse': {
+    name: 'East Perimeter Path',
+    type: 'waypoint',
+    capacity: 100000,
+    currentOccupancy: 50,
+    coordinates: { lat: 23.0913, lng: 72.5992 },
+    adjacentZones: ['zone-south-entry', 'zone-east-food', 'wp-north-concourse', 'wp-south-concourse'],
+  },
+  'wp-west-concourse': {
+    name: 'West Perimeter Path',
+    type: 'waypoint',
+    capacity: 100000,
+    currentOccupancy: 40,
+    coordinates: { lat: 23.0913, lng: 72.5956 },
+    adjacentZones: ['zone-north-entry', 'zone-west-food', 'wp-north-concourse', 'wp-south-concourse'],
   },
 };
 
@@ -99,14 +134,8 @@ function deriveStatus(occ: number, cap: number): string {
   return 'critical';
 }
 
-function estimateWait(occ: number, cap: number, type: string): number {
-  const baseWaits: Record<string, number> = { gate: 8, food: 12, restroom: 5 };
-  const ratio = Math.min(occ / cap, 1);
-  return Math.round((baseWaits[type] ?? 5) * Math.pow(ratio, 1.5));
-}
-
 async function seed() {
-  console.log('🏟️  Seeding Narendra Modi Stadium zones...\n');
+  console.log('🏟️  Seeding Tactical Graph (Ahmedabad)...\n');
   const updates: Record<string, unknown> = {};
   const now = Date.now();
 
@@ -115,30 +144,16 @@ async function seed() {
     updates[`zones/${id}`] = {
       ...zone,
       status,
-      waitTimeMinutes: estimateWait(zone.currentOccupancy, zone.capacity, zone.type),
+      waitTimeMinutes: Math.round(Math.random() * 5),
       lastUpdated: now,
-      updatedBy: 'seed-script',
+      updatedBy: 'tactical-seed',
     };
-    console.log(`  ${zone.name} -> ${status}`);
+    console.log(`  Added: ${zone.name}`);
   }
 
-  const alertId = 'alert-seed-1';
-  updates[`alerts/${alertId}`] = {
-    zoneId: 'zone-south-restroom',
-    type: 'overcrowding',
-    severity: 'high',
-    description: 'South Pavilion restrooms at 90% capacity. Slow turnover reported.',
-    status: 'active',
-    createdBy: 'seed-script',
-    createdAt: now,
-  };
-
   await db.ref().update(updates);
-  console.log('\n✅ Seed complete! Coordinates moved to Ahmedabad.');
+  console.log('\n✅ Tactical Graph seeded! Navigation will now follow perimeter walkways.');
   process.exit(0);
 }
 
-seed().catch((err) => {
-  console.error('❌ Seed failed:', err);
-  process.exit(1);
-});
+seed().catch(err => { console.error(err); process.exit(1); });

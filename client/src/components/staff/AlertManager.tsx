@@ -3,8 +3,7 @@ import { useZones } from '../../context/ZoneContext';
 import { useAlerts } from '../../hooks/useAlerts';
 import { createAlert, acknowledgeAlert, resolveAlert } from '../../services/api';
 import { formatRelativeTime } from '../../utils/formatters';
-import type { Alert, AlertType, AlertSeverity } from '../../types';
-import StatusBadge from '../shared/StatusBadge';
+import type { AlertType, AlertSeverity } from '../../types';
 
 /**
  * CrowdShield — Alert Response Center (MD3)
@@ -23,7 +22,7 @@ export default function AlertManager() {
   });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const [actionLoading] = useState<string | null>(null);
 
   const handleCreateAlert = async (e: FormEvent) => {
     e.preventDefault();
