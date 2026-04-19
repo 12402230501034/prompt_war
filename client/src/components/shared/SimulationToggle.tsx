@@ -23,11 +23,23 @@ export default function SimulationToggle() {
     }
   }, []);
 
-  const toggleSimulation = (e: React.MouseEvent) => {
+  const toggleSimulation = async (e: React.MouseEvent) => {
     e.preventDefault();
     const newState = !active;
-    setActive(newState);
+    
+    // If starting, notify server to initialize/clear data
+    if (newState) {
+      window.dispatchEvent(new CustomEvent('sim-init-start'));
+      try {
+        // Wait slightly for the loading screen to be visible
+        await new Promise(r => setTimeout(r, 800));
+        await fetch('/api/simulate/init', { method: 'POST' });
+        await fetch('/api/simulate/seed-users', { method: 'POST' });
+      } catch (err) { /* ignore */ }
+    }
+    
     localStorage.setItem(STORAGE_KEY, String(newState));
+    window.location.reload();
   };
 
   useEffect(() => {

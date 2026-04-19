@@ -1,16 +1,22 @@
 {
   "rules": {
+    ".read": true,
+    ".write": "auth != null",
     "zones": {
       ".read": true,
-      ".write": "auth != null && auth.token.role === 'staff'"
+      ".write": "auth != null && (auth.token.role === 'staff' || auth.token.role === 'admin' || auth.token.role === 'simulation')"
     },
     "alerts": {
-      ".read": "auth != null && auth.token.role === 'staff'",
-      ".write": "auth != null && auth.token.role === 'staff'"
+      ".read": "auth != null",
+      ".write": "auth != null"
     },
-    "$other": {
-      ".read": false,
-      ".write": false
+    "complaints": {
+      ".read": "auth != null && (auth.token.role === 'staff' || auth.token.role === 'admin')",
+      ".write": "auth != null"
+    },
+    "tickets": {
+      ".read": true,
+      ".write": "auth != null && (auth.token.role === 'staff' || auth.token.role === 'admin')"
     }
   }
 }

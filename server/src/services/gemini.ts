@@ -67,8 +67,10 @@ function createDirectProvider(): GeminiProvider | null {
   };
 }
 
-// Initialize: prefer Vertex AI in production, fall back to direct SDK
-const provider: GeminiProvider | null = createVertexProvider() ?? createDirectProvider();
+// Initialize: prioritize Direct SDK with API key for local dev, Vertex AI for production
+const provider: GeminiProvider | null = (!isProduction && GEMINI_API_KEY) 
+  ? (createDirectProvider() ?? createVertexProvider())
+  : (createVertexProvider() ?? createDirectProvider());
 
 /**
  * Retry wrapper with exponential backoff for Gemini API calls.

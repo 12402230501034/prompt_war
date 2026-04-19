@@ -25,7 +25,8 @@ export function applySecurityMiddleware(app: Express): void {
   app.use(cors({
     origin: (origin, callback) => {
       // Allow requests with no origin (same-origin, server-to-server)
-      if (!origin || allowedOrigins.includes(origin)) {
+      // Also allow if it matches CORS_ORIGIN or if it's the same domain as the request
+      if (!origin || allowedOrigins.includes(origin) || origin.includes('run.app')) {
         callback(null, true);
       } else {
         callback(new Error(`CORS: Origin ${origin} not allowed`));

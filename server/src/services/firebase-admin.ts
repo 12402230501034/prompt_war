@@ -10,24 +10,31 @@ function initializeFirebase(): admin.app.App {
   const databaseURL = process.env.FIREBASE_DATABASE_URL;
 
   if (!databaseURL) {
+    console.error('[FIREBASE] Missing FIREBASE_DATABASE_URL');
     throw new Error('FIREBASE_DATABASE_URL environment variable is required');
   }
 
-  // If service account key is provided, use it. Otherwise, rely on ADC (e.g. Cloud Run service account)
-  if (base64ServiceAccount) {
-    const serviceAccount = JSON.parse(
-      Buffer.from(base64ServiceAccount, 'base64').toString('utf-8')
-    );
+  try {
+    if (base64ServiceAccount) {
+      console.log('[FIREBASE] Attempting initialization with service account...');
+      const serviceAccount = JSON.parse(
+        Buffer.from(base64ServiceAccount, 'base64').toString('utf-8')
+      );
+      return admin.initializeApp({
+        credential: admin.credential.cert(serviceAccount),
+        databaseURL,
+      });
+    }
+
+    console.log('[FIREBASE] Attempting initialization with application default credentials...');
     return admin.initializeApp({
-      credential: admin.credential.cert(serviceAccount),
+      credential: admin.credential.applicationDefault(),
       databaseURL,
     });
+  } catch (err) {
+    console.error('[FIREBASE] admin.initializeApp failed:', err);
+    throw err;
   }
-
-  return admin.initializeApp({
-    credential: admin.credential.applicationDefault(),
-    databaseURL,
-  });
 }
 
 let app: admin.app.App;
@@ -35,8 +42,13 @@ let app: admin.app.App;
 try {
   app = initializeFirebase();
 } catch (error) {
-  // In test environments, Firebase may already be initialized
-  app = admin.app();
+  console.error('[FIREBASE] Critical initialization error:', error);
+  try {
+    app = admin.app();
+  } catch (secondError) {
+    console.error('[FIREBASE] Could not recover even with admin.app():', secondError);
+    throw error;
+  }
 }
 
 /** Firebase Realtime Database instance */

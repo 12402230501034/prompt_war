@@ -37,34 +37,52 @@ export default function LoginForm() {
   };
 
   return (
-    <section className="login-section" aria-label="Staff login">
-      <div className="login-card">
-        <div className="login-header">
-          <span className="login-icon" aria-hidden="true">🛡️</span>
-          <h2 className="login-title">CrowdShield Login</h2>
-          <p className="login-subtitle">
-            Sign in to access your tactical operations dashboard
+    <section className="login-section" style={{
+      display: 'flex', alignItems: 'center', justifyContent: 'center',
+      minHeight: 'calc(100vh - 100px)', padding: '24px'
+    }}>
+      <div className="login-card" style={{
+        maxWidth: '448px', width: '100%', padding: '48px 40px 36px',
+        background: '#FFFFFF', borderRadius: '32px',
+        border: '1px solid #DADCE0', boxShadow: 'none',
+        textAlign: 'center'
+      }}>
+        <div className="login-header" style={{ marginBottom: '32px' }}>
+          <div style={{
+            width: '48px', height: '48px', margin: '0 auto 16px',
+            background: 'linear-gradient(135deg, #1A73E8, #4285F4)',
+            borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center',
+            fontSize: '24px'
+          }}>🛡️</div>
+          <h2 style={{ font: 'var(--md-headline-sm)', marginBottom: '8px' }}>Sign in</h2>
+          <p style={{ font: 'var(--md-body-lg)', color: '#5F6368' }}>
+            Use your CrowdShield tactical account
           </p>
         </div>
 
-        <form className="login-form" onSubmit={handleSubmit} noValidate>
+        <form onSubmit={handleSubmit} noValidate>
           {(formError || authError) && (
-            <div className="login-error" role="alert">
-              <span aria-hidden="true">⚠️</span> {formError || authError}
+            <div className="login-error" style={{
+              background: '#FDECEA', color: '#D93025', padding: '12px',
+              borderRadius: '8px', marginBottom: '20px', fontSize: '14px',
+              textAlign: 'left', border: '1px solid #FAD2CF'
+            }}>
+              ⚠️ {formError || authError === 'auth/invalid-credential' ? 'Incorrect email or password. Please use @crowdshield.app' : (formError || authError)}
             </div>
           )}
 
-          <div className="login-form__field">
-            <label htmlFor="login-email" className="login-form__label">
-              Email Address
-            </label>
+          <div className="login-form__field" style={{ marginBottom: '24px', textAlign: 'left' }}>
             <input
               id="login-email"
               type="email"
-              className="login-form__input"
+              style={{
+                width: '100%', height: '56px', padding: '0 16px',
+                borderRadius: '8px', border: '1px solid #DADCE0',
+                font: 'var(--md-body-lg)', outlineColor: '#1A73E8'
+              }}
               value={email}
               onChange={e => setEmail(e.target.value)}
-              placeholder="operator@crowdshield.app"
+              placeholder="Email address (e.g. staff@crowdshield.app)"
               required
               aria-required="true"
               autoComplete="email"
@@ -72,17 +90,18 @@ export default function LoginForm() {
             />
           </div>
 
-          <div className="login-form__field">
-            <label htmlFor="login-password" className="login-form__label">
-              Password
-            </label>
+          <div className="login-form__field" style={{ marginBottom: '8px', textAlign: 'left' }}>
             <input
               id="login-password"
               type="password"
-              className="login-form__input"
+              style={{
+                width: '100%', height: '56px', padding: '0 16px',
+                borderRadius: '8px', border: '1px solid #DADCE0',
+                font: 'var(--md-body-lg)', outlineColor: '#1A73E8'
+              }}
               value={password}
               onChange={e => setPassword(e.target.value)}
-              placeholder="Enter your password"
+              placeholder="Password (password123)"
               required
               aria-required="true"
               autoComplete="current-password"
@@ -90,37 +109,69 @@ export default function LoginForm() {
             />
           </div>
 
-          <button
-            type="submit"
-            className="login-form__submit"
-            disabled={submitting || loading}
-            aria-busy={submitting}
-          >
-            {submitting ? 'Signing in...' : 'Sign In'}
-          </button>
+          <div style={{ marginBottom: '40px', textAlign: 'left' }}>
+             <button type="button" style={{ 
+               background: 'none', border: 'none', color: '#1A73E8', 
+               cursor: 'pointer', fontWeight: 600, padding: 0 
+             }}>Forgot password?</button>
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '40px' }}>
+            <button type="button" style={{ 
+               background: 'none', border: 'none', color: '#1A73E8', 
+               cursor: 'pointer', fontWeight: 600
+            }}>Create account</button>
+            <button
+              type="submit"
+              disabled={submitting || loading}
+              style={{
+                background: '#1A73E8', color: 'white', border: 'none',
+                borderRadius: '100px', padding: '10px 24px', font: 'var(--md-label-lg)',
+                fontWeight: 600, cursor: 'pointer', transition: 'box-shadow 0.2s'
+              }}
+            >
+              {submitting ? 'Connecting...' : 'Next'}
+            </button>
+          </div>
         </form>
 
         {isSimulating && (
-          <div className="md-card" style={{ 
-            marginTop: '32px', 
-            background: 'var(--md-surface-container-high)',
-            padding: '20px', 
-            borderRadius: '16px',
-            border: '1px solid var(--md-outline-variant)'
+          <div style={{ 
+            marginTop: '48px', 
+            background: '#F8F9FA',
+            padding: '24px', 
+            borderRadius: '24px',
+            border: '1px solid #DADCE0',
+            textAlign: 'left'
           }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px', color: 'var(--md-primary)' }}>
-              <span className="material-symbols-outlined">info</span>
-              <span style={{ font: 'var(--md-title-small)' }}>Demo Navigation (Simulation Active)</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px', color: '#1A73E8' }}>
+              <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>verified_user</span>
+              <span style={{ fontSize: '14px', fontWeight: 600 }}>Quick Login (Demo Accounts)</span>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '80px 1fr', gap: '4px', font: 'var(--md-body-sm)' }}>
-              <strong>Admin:</strong><span>staff@crowdshield.app</span>
-              <strong>Police:</strong><span>police@crowdshield.app</span>
-              <strong>Ambu:</strong><span>ambulance@crowdshield.app</span>
-              <strong>Volun:</strong><span>volunteer@crowdshield.app</span>
-              <strong>User:</strong><span>attendee@crowdshield.app</span>
-            </div>
-            <div style={{ marginTop: '12px', paddingTop: '8px', borderTop: '1px solid var(--md-outline-variant)', fontSize: '11px', textAlign: 'center' }}>
-              Password: <code>password123</code>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {[
+                { role: 'Admin (Staff)', email: 'staff@crowdshield.app' },
+                { role: 'Police Force', email: 'police@crowdshield.app' },
+                { role: 'Ambulance', email: 'ambulance@crowdshield.app' },
+                { role: 'Volunteer', email: 'volunteer@crowdshield.app' },
+                { role: 'Attendee', email: 'attendee@crowdshield.app' }
+              ].map(u => (
+                <button
+                  key={u.email}
+                  onClick={() => { setEmail(u.email); setPassword('password123'); }}
+                  style={{
+                    display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                    padding: '8px 16px', borderRadius: '12px', background: '#FFFFFF',
+                    border: '1px solid #DADCE0', cursor: 'pointer', font: 'var(--md-body-sm)'
+                  }}
+                >
+                  <span style={{ fontWeight: 600, color: '#202124' }}>{u.role}</span>
+                  <span style={{ color: '#1A73E8' }}>{u.email}</span>
+                </button>
+              ))}
+              <div style={{ marginTop: '8px', fontSize: '11px', color: '#5F6368', textAlign: 'center' }}>
+                Password: <strong>password123</strong>
+              </div>
             </div>
           </div>
         )}

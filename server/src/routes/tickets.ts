@@ -11,15 +11,22 @@ const router = Router();
 const ROLES = ['ambulance', 'police', 'volunteer'] as const;
 type ResponderRole = typeof ROLES[number];
 
+const HARDCODED_TICKETS: Record<string, any> = {
+  'CS101': { id: 'CS101', holderName: 'Prince Tagadiya', seatSection: 'L-1', seatRow: '12', seatNumber: '42', gate: 'Gate 1 – North' },
+  'CS102': { id: 'CS102', holderName: 'Demo Guest', seatSection: 'K-2', seatRow: '08', seatNumber: '11', gate: 'Gate 2 – South' },
+  'CS103': { id: 'CS103', holderName: 'VIP Supporter', seatSection: 'VIP-A', seatRow: '01', seatNumber: '05', gate: 'Gate 1 – North' },
+  'CS104': { id: 'CS104', holderName: 'Staff Member', seatSection: 'S-4', seatRow: '20', seatNumber: '88', gate: 'Gate 3 – East' },
+};
+
 const complaintSchema = z.object({
-  ticketId: z.string().length(4, 'Ticket must be 4 digits'),
+  ticketId: z.string().regex(/^[A-Z0-9]{4,5}$/i, 'Ticket must be 4-5 alphanumeric characters'),
   message: z.string().min(5).max(1000),
   category: z.enum(['medical', 'security', 'lost', 'facilities', 'other']).optional(),
 });
 
 const bulkTicketSchema = z.object({
   tickets: z.array(z.object({
-    id: z.string().length(4),
+    id: z.string().min(4).max(5),
     seatSection: z.string().min(1),
     seatRow: z.string().min(1),
     seatNumber: z.string().min(1),
@@ -31,14 +38,21 @@ const bulkTicketSchema = z.object({
 /** GET /api/tickets/:id — validate a ticket and return seat info */
 router.get('/:id', async (req: Request, res: Response): Promise<void> => {
   try {
-    const { id } = req.params;
-    if (!/^\d{4}$/.test(id)) {
-      res.status(400).json({ error: 'Ticket ID must be exactly 4 digits' });
+    const id = req.params.id.toUpperCase();
+    
+    // Check hardcoded first
+    if (HARDCODED_TICKETS[id]) {
+      res.json(HARDCODED_TICKETS[id]);
+      return;
+    }
+
+    if (!/^[A-Z0-9]{4,5}$/.test(id)) {
+      res.status(400).json({ error: 'Ticket ID must be 4-5 alphanumeric characters' });
       return;
     }
     const snap = await db.ref(`tickets/${id}`).once('value');
     if (!snap.exists()) {
-      res.status(404).json({ error: 'Ticket not found. Please check your ticket number.' });
+      res.status(404).json({ error: 'Ticket not found. Please check your ticket code.' });
       return;
     }
     res.json({ id, ...snap.val() });

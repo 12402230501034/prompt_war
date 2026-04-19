@@ -45,86 +45,95 @@ export default function HeroBanner() {
     overallPct >= 40 ? 'var(--md-moderate)' : 'var(--md-clear)';
 
   return (
-    <section className="hero-banner" aria-label="Venue overview dashboard">
-      <div className="hero-content">
-        <div className="hero-top-row">
-          <div className="hero-text">
-            <h1 className="hero-title">
-              <span className="hero-title__venue">Narendra Modi Stadium</span>
-              <span className="hero-title__tagline">Live Crowd Intelligence</span>
+    <section className="hero-banner" style={{ 
+      background: '#FFFFFF', 
+      borderRadius: '32px', 
+      border: '1px solid #DADCE0', 
+      boxShadow: 'none',
+      padding: '40px' 
+    }}>
+      <div className="hero-content" style={{ padding: 0 }}>
+        <div className="hero-top-row" style={{ display: 'flex', gap: '48px', alignItems: 'center' }}>
+          <div className="hero-text" style={{ flex: 1 }}>
+            <h1 className="hero-title" style={{ marginBottom: '16px' }}>
+              <span style={{ font: 'var(--md-display-md)', color: '#202124', display: 'block', letterSpacing: '-0.02em' }}>Narendra Modi Stadium</span>
+              <span style={{ font: 'var(--md-title-lg)', color: '#1A73E8', fontWeight: 500 }}>Tactical Intelligence Platform</span>
             </h1>
-            <p className="hero-description">
-              Real-time occupancy tracking and AI-powered navigation for
-              high-capacity venues — eliminating blind spots in the fan experience.
+            <p className="hero-description" style={{ font: 'var(--md-body-lg)', color: '#5F6368', maxWidth: '560px' }}>
+              Real-time telemetry and AI-driven crowd orchestration for the world's largest stadium.
             </p>
 
-            {/* Simulated Credentials Card */}
+            {/* Simulated Credentials Bubble (Google Hint Style) */}
             {isSimulating && (
-              <div className="md-card" style={{ 
-                marginTop: '24px', 
-                background: 'rgba(255, 255, 255, 0.95)', 
-                backdropFilter: 'blur(8px)',
+              <div style={{ 
+                marginTop: '32px', 
+                background: '#F8F9FA', 
                 padding: '20px', 
-                borderRadius: '16px',
-                border: '1px solid var(--md-outline-variant)',
-                maxWidth: '450px'
+                borderRadius: '24px',
+                border: '1px solid #DADCE0',
+                display: 'flex',
+                gap: '16px',
+                maxWidth: '560px'
               }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
-                  <span className="material-symbols-outlined" style={{ color: 'var(--md-primary)' }}>vpn_key</span>
-                  <span style={{ font: 'var(--md-title-small)' }}>Simulation Access (Login Credentials)</span>
+                <div style={{ color: '#1A73E8' }}>
+                  <span className="material-symbols-outlined">lightbulb</span>
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', font: 'var(--md-body-sm)' }}>
-                  <div><strong>Role</strong></div><div><strong>Email ID</strong></div>
-                  <div>Staff (Admin)</div><div>staff@crowdshield.app</div>
-                  <div>Police</div><div>police@crowdshield.app</div>
-                  <div>Ambulance</div><div>ambulance@crowdshield.app</div>
-                  <div>Volunteer</div><div>volunteer@crowdshield.app</div>
-                  <div>Attendee</div><div>attendee@crowdshield.app</div>
-                </div>
-                <div style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px solid var(--md-outline-variant)', font: 'var(--md-body-sm)' }}>
-                  <strong>Password for all:</strong> <code>password123</code>
+                <div>
+                  <div style={{ font: 'var(--md-title-sm)', marginBottom: '8px' }}>Demo Credentials</div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '4px', fontSize: '12px', color: '#5F6368' }}>
+                    <code>staff@...</code> <code>police@...</code>
+                    <code>ambulance@...</code> <code>volunteer@...</code>
+                    <code>attendee@...</code> <span>Pass: <code>password123</code></span>
+                  </div>
                 </div>
               </div>
             )}
           </div>
 
-          {/* Capacity Ring */}
-          <div className="hero-donut" role="img" aria-label={`Overall venue capacity: ${overallPct}%`}>
-            <svg viewBox="0 0 120 120" className="hero-donut__svg">
-              <circle cx="60" cy="60" r="52" fill="none" stroke="var(--md-surface-3)" strokeWidth="10" />
-              <circle cx="60" cy="60" r="52" fill="none" stroke={donutColor} strokeWidth="10" strokeLinecap="round" strokeDasharray={`${fillLength} ${emptyLength}`} strokeDashoffset={circumference * 0.25} className="hero-donut__fill" />
+          {/* Capacity Ring (Google Analytics Style) */}
+          <div style={{ position: 'relative', width: '160px', height: '160px', flexShrink: 0 }}>
+            <svg viewBox="0 0 120 120" style={{ transform: 'rotate(-90deg)', width: '100%', height: '100%' }}>
+              <circle cx="60" cy="60" r="52" fill="none" stroke="#F1F3F4" strokeWidth="12" />
+              <circle cx="60" cy="60" r="52" fill="none" stroke={donutColor} strokeWidth="12" strokeLinecap="round" strokeDasharray={`${fillLength} ${emptyLength}`} strokeDashoffset={circumference * 0.25} style={{ transition: 'stroke-dasharray 1s ease-in-out' }} />
             </svg>
-            <div className="hero-donut__center">
-              <span className="hero-donut__pct">{overallPct}%</span>
-              <span className="hero-donut__label">Capacity</span>
+            <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+              <span style={{ font: 'var(--md-display-md)', fontSize: '2rem', lineHeight: 1 }}>{overallPct}%</span>
+              <span style={{ font: 'var(--md-label-sm)', color: '#5F6368', textTransform: 'uppercase' }}>Occupied</span>
             </div>
           </div>
         </div>
 
-        {/* Stats row */}
-        <div className="hero-stats" role="group" aria-label="Live venue statistics">
-          <div className="hero-stat">
-            <span className="hero-stat__value">{stats.totalPeople.toLocaleString()}</span>
-            <span className="hero-stat__label">People Inside</span>
-            <span className="hero-stat__sub">of {stats.totalCapacity.toLocaleString()}</span>
+        {/* Stats Grid (Google Dashboard Style) */}
+        <div style={{ 
+          display: 'grid', 
+          gridTemplateColumns: 'repeat(4, 1fr)', 
+          gap: '24px', 
+          marginTop: '48px',
+          paddingTop: '32px',
+          borderTop: '1px solid #F1F3F4' 
+        }}>
+          <div style={{ textAlign: 'left' }}>
+            <div style={{ font: 'var(--md-label-lg)', color: '#5F6368', marginBottom: '4px' }}>People Inside</div>
+            <div style={{ font: 'var(--md-display-md)', fontSize: '2.25rem' }}>{stats.totalPeople.toLocaleString()}</div>
+            <div style={{ font: 'var(--md-body-sm)', color: '#5F6368' }}>of {stats.totalCapacity.toLocaleString()} total</div>
           </div>
-          <div className="hero-stat-divider" aria-hidden="true" />
-          <div className="hero-stat">
-            <span className="hero-stat__value">{stats.avgWait}<span className="hero-stat__unit">min</span></span>
-            <span className="hero-stat__label">Avg Wait Time</span>
-            <span className="hero-stat__sub">across all zones</span>
+          <div style={{ textAlign: 'left' }}>
+            <div style={{ font: 'var(--md-label-lg)', color: '#5F6368', marginBottom: '4px' }}>Average Wait</div>
+            <div style={{ font: 'var(--md-display-md)', fontSize: '2.25rem', color: '#1A73E8' }}>{stats.avgWait}m</div>
+            <div style={{ font: 'var(--md-body-sm)', color: '#5F6368' }}>across {stats.zoneCount} zones</div>
           </div>
-          <div className="hero-stat-divider" aria-hidden="true" />
-          <div className="hero-stat">
-            <span className={`hero-stat__value ${stats.criticalZones > 0 ? 'hero-stat__value--alert' : ''}`}>{stats.criticalZones}</span>
-            <span className="hero-stat__label">Zones at Risk</span>
-            <span className="hero-stat__sub">{stats.clearZones} clear</span>
+          <div style={{ textAlign: 'left' }}>
+            <div style={{ font: 'var(--md-label-lg)', color: '#5F6368', marginBottom: '4px' }}>Risk Assessment</div>
+            <div style={{ font: 'var(--md-display-md)', fontSize: '2.25rem', color: stats.criticalZones > 0 ? '#D93025' : '#1E8E3E' }}>{stats.criticalZones}</div>
+            <div style={{ font: 'var(--md-body-sm)', color: '#5F6368' }}>critical alert zones</div>
           </div>
-          <div className="hero-stat-divider" aria-hidden="true" />
-          <div className="hero-stat">
-            <span className="hero-stat__value hero-stat__value--live"><span className="hero-live-dot" aria-hidden="true" />{stats.zoneCount}</span>
-            <span className="hero-stat__label">Active Sensors</span>
-            <span className="hero-stat__sub">Real-time sync</span>
+          <div style={{ textAlign: 'left' }}>
+            <div style={{ font: 'var(--md-label-lg)', color: '#5F6368', marginBottom: '4px' }}>Active Sensors</div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+               <div style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#1E8E3E', animation: 'pulse 2s infinite' }}></div>
+               <div style={{ font: 'var(--md-display-md)', fontSize: '2.25rem' }}>Online</div>
+            </div>
+            <div style={{ font: 'var(--md-body-sm)', color: '#5F6368' }}>Live RTDB telemetry</div>
           </div>
         </div>
       </div>

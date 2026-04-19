@@ -37,8 +37,8 @@ export default function AttendeeDashboard() {
   const [complaintResult, setComplaintResult] = useState<{ assignedRoles: string[]; triageSummary: string } | null>(null);
   const [showAI, setShowAI] = useState(false);
 
-  // Show demo ticket numbers in simulation mode
-  const demoTickets = ['1234', '5678', '9012', '3456'];
+  // Alphanumeric hardcoded demo tickets
+  const demoTickets = ['CS101', 'CS102', 'CS103', 'CS104'];
 
   // Load saved ticket from sessionStorage
   useEffect(() => {
@@ -53,9 +53,9 @@ export default function AttendeeDashboard() {
 
   const handleTicketSubmit = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
-    const id = ticketInput.trim();
-    if (!/^\d{4}$/.test(id)) {
-      setTicketError('Please enter a valid 4-digit ticket number.');
+    const id = ticketInput.trim().toUpperCase();
+    if (!/^[A-Z0-9]{4,5}$/.test(id)) {
+      setTicketError('Please enter a valid 4-5 character ticket code (e.g. CS101).');
       return;
     }
     setTicketLoading(true);
@@ -105,16 +105,23 @@ export default function AttendeeDashboard() {
   // ── TICKET GATE ────────────────────────────────────────────
   if (view === 'ticket_gate') {
     return (
-      <div className="attendee-gate">
-        <div className="gate-card">
-          <div className="gate-header">
-            <span className="gate-icon">🏟️</span>
-            <h1>Narendra Modi Stadium</h1>
-            <p>Enter your 4-digit ticket to access the venue app</p>
+      <div className="attendee-gate" style={{ 
+        display: 'flex', alignItems: 'center', justifyContent: 'center', 
+        minHeight: 'calc(100vh - 100px)', padding: '24px' 
+      }}>
+        <div className="gate-card" style={{ 
+          maxWidth: '448px', width: '100%', padding: '48px 40px', 
+          background: '#FFFFFF', borderRadius: '32px', 
+          border: '1px solid #DADCE0', textAlign: 'center' 
+        }}>
+          <div className="gate-header" style={{ marginBottom: '32px' }}>
+            <div style={{ fontSize: '48px', marginBottom: '16px' }}>🏟️</div>
+            <h1 style={{ font: 'var(--md-headline-sm)', marginBottom: '8px' }}>Venue Access</h1>
+            <p style={{ font: 'var(--md-body-lg)', color: '#5F6368' }}>Enter your 4-digit ticket number</p>
           </div>
 
           <form className="gate-form" onSubmit={handleTicketSubmit}>
-            <div className="gate-input-wrap">
+            <div className="gate-input-wrap" style={{ marginBottom: '32px' }}>
               <input
                 id="ticket-input"
                 className="gate-input"
@@ -122,33 +129,43 @@ export default function AttendeeDashboard() {
                 inputMode="numeric"
                 maxLength={4}
                 placeholder="0000"
+                style={{ 
+                  width: '100%', height: '56px', textAlign: 'center', fontSize: '24px', 
+                  letterSpacing: '8px', border: '1px solid #DADCE0', borderRadius: '12px',
+                  fontFamily: 'monospace'
+                }}
                 value={ticketInput}
                 onChange={e => { setTicketInput(e.target.value.replace(/\D/g, '')); setTicketError(''); }}
                 aria-label="4-digit ticket number"
-                aria-describedby={ticketError ? 'ticket-error' : undefined}
                 autoFocus
               />
             </div>
             {ticketError && (
-              <p id="ticket-error" className="gate-error" role="alert">⚠️ {ticketError}</p>
+              <p className="gate-error" style={{ color: '#D93025', fontSize: '14px', marginBottom: '16px' }}>⚠️ {ticketError}</p>
             )}
             <button
               type="submit"
               className="gate-submit"
               disabled={ticketInput.length !== 4 || ticketLoading}
+              style={{ 
+                width: '100%', padding: '12px', borderRadius: '100px', 
+                background: '#1A73E8', color: 'white', border: 'none',
+                font: 'var(--md-label-lg)', fontWeight: 600, cursor: 'pointer'
+              }}
             >
-              {ticketLoading ? 'Verifying…' : 'Enter Venue →'}
+              {ticketLoading ? 'Verifying…' : 'Explore Venue →'}
             </button>
           </form>
 
           {isSimulating && (
-            <div className="gate-demo">
-              <p>🔵 Demo Mode — Test Tickets:</p>
-              <div className="gate-demo-tickets">
+            <div style={{ marginTop: '40px', paddingTop: '24px', borderTop: '1px solid #F1F3F4', textAlign: 'left' }}>
+              <p style={{ fontSize: '11px', color: '#5F6368', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '8px' }}>Simulation Tickets</p>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                 {demoTickets.map(t => (
-                  <button key={t} className="gate-demo-badge" onClick={() => setTicketInput(t)}>
-                    #{t}
-                  </button>
+                  <button key={t} onClick={() => setTicketInput(t)} style={{ 
+                    background: '#F1F3F4', border: 'none', borderRadius: '100px', 
+                    padding: '4px 12px', fontSize: '12px', cursor: 'pointer' 
+                  }}>#{t}</button>
                 ))}
               </div>
             </div>
@@ -161,53 +178,91 @@ export default function AttendeeDashboard() {
   // ── MAIN HOME ──────────────────────────────────────────────
   if (view === 'home') {
     return (
-      <div className="attendee-home">
-        {/* Seat Card */}
+      <div className="attendee-home" style={{ paddingBottom: '100px' }}>
+        {/* Google-style User Info Pill */}
         {ticket && (
-          <div className="seat-card">
-            <div className="seat-card__badge">🎫 Your Seat</div>
-            <div className="seat-card__info">
-              <span className="seat-card__section">Section {ticket.seatSection}</span>
-              <span className="seat-card__detail">Row {ticket.seatRow} · Seat {ticket.seatNumber}</span>
-              <span className="seat-card__gate">Enter via: <strong>{ticket.gate}</strong></span>
+          <div className="seat-pill" style={{ 
+            display: 'flex', alignItems: 'center', gap: '16px',
+            background: '#FFFFFF', padding: '8px 24px', borderRadius: '100px',
+            border: '1px solid #DADCE0', marginBottom: '32px',
+            boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
+          }}>
+            <div style={{ background: '#E8F0FE', color: '#1A73E8', width: '36px', height: '36px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+               <span className="material-symbols-outlined">person</span>
             </div>
-            <button className="seat-card__logout" onClick={() => { sessionStorage.removeItem('cs_ticket'); setTicket(null); setView('ticket_gate'); }}>
-              <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>logout</span>
+            <div style={{ flex: 1 }}>
+              <div style={{ font: 'var(--md-label-sm)', color: '#5F6368', textTransform: 'uppercase' }}>Current Seat</div>
+              <div style={{ font: 'var(--md-title-sm)', color: '#202124' }}>
+                Sec {ticket.seatSection} · Row {ticket.seatRow} · Seat {ticket.seatNumber}
+              </div>
+            </div>
+            <button onClick={() => { sessionStorage.removeItem('cs_ticket'); setTicket(null); setView('ticket_gate'); }} style={{ background: 'none', border: 'none', color: '#5F6368', cursor: 'pointer' }}>
+               <span className="material-symbols-outlined">logout</span>
             </button>
           </div>
         )}
 
-        {/* Quick Nav Buttons */}
-        <section className="quick-nav" aria-label="Quick navigation">
-          <h2 className="quick-nav__title">Where do you want to go?</h2>
-          <div className="quick-nav__grid">
+        {/* Tactical Search / Quick Nav */}
+        <section className="quick-nav">
+          <h2 style={{ font: 'var(--md-headline-sm)', marginBottom: '24px', color: '#202124' }}>Discover Venue</h2>
+          <div className="quick-nav__grid" style={{ 
+            display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '16px' 
+          }}>
             {QUICK_DESTINATIONS.map(dest => {
               const zone = getZoneStatus(dest.zone);
               return (
                 <button
                   key={dest.id}
-                  className={`nav-card ${selectedDest === dest.id ? 'nav-card--selected' : ''}`}
-                  style={{ '--card-color': dest.color } as React.CSSProperties}
+                  className="nav-action-card"
+                  style={{ 
+                    background: '#FFFFFF', border: '1px solid #DADCE0', borderRadius: '24px',
+                    padding: '24px', textAlign: 'left', cursor: 'pointer', transition: 'background 0.2s',
+                    display: 'flex', flexDirection: 'column', gap: '12px', position: 'relative',
+                    boxShadow: 'none'
+                  }}
                   onClick={() => { setSelectedDest(dest.id); setView('navigate'); }}
+                  onMouseOver={(e) => (e.currentTarget.style.background = '#F8F9FA')}
+                  onMouseOut={(e) => (e.currentTarget.style.background = '#FFFFFF')}
                 >
-                  <span className="material-symbols-outlined nav-card__icon">{dest.icon}</span>
-                  <span className="nav-card__label">{dest.label}</span>
-                  <span className="nav-card__desc">{dest.desc}</span>
+                  <div style={{ 
+                    width: '40px', height: '40px', borderRadius: '12px', 
+                    background: dest.color + '1A', color: dest.color,
+                    display: 'flex', alignItems: 'center', justifyContent: 'center'
+                  }}>
+                    <span className="material-symbols-outlined">{dest.icon}</span>
+                  </div>
+                  <div>
+                    <div style={{ font: 'var(--md-title-md)', color: '#202124', marginBottom: '2px' }}>{dest.label}</div>
+                    <div style={{ font: 'var(--md-body-sm)', color: '#5F6368' }}>{dest.desc}</div>
+                  </div>
                   {zone && (
-                    <span className={`nav-card__wait nav-card__wait--${zone.status}`}>
-                      {zone.waitTimeMinutes}min wait
-                    </span>
+                    <div style={{ 
+                      marginTop: 'auto', display: 'flex', alignItems: 'center', gap: '6px',
+                      fontSize: '12px', fontWeight: 600, color: zone.status === 'critical' ? '#D93025' : '#1E8E3E'
+                    }}>
+                      <span className="pulse-dot" style={{ background: 'currentColor', width: '6px', height: '6px', opacity: 1 }} />
+                      {zone.waitTimeMinutes}m wait time
+                    </div>
                   )}
                 </button>
               );
             })}
+            
             <button
-              className="nav-card nav-card--complaint"
-              onClick={() => setView('complaint')}
+               style={{ 
+                 background: '#E8F0FE', border: '1px solid #D2E3FC', borderRadius: '24px',
+                 padding: '24px', textAlign: 'left', cursor: 'pointer',
+                 display: 'flex', flexDirection: 'column', gap: '12px', color: '#1967D2'
+               }}
+               onClick={() => setView('complaint')}
             >
-              <span className="material-symbols-outlined nav-card__icon">report_problem</span>
-              <span className="nav-card__label">Report Issue</span>
-              <span className="nav-card__desc">Medical, security, or general</span>
+              <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: '#1A73E8', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <span className="material-symbols-outlined">report_problem</span>
+              </div>
+              <div>
+                <div style={{ font: 'var(--md-title-md)', fontWeight: 600 }}>Report Issue</div>
+                <div style={{ font: 'var(--md-body-sm)', color: '#1967D2', opacity: 0.8 }}>Emergency or facility help</div>
+              </div>
             </button>
           </div>
         </section>

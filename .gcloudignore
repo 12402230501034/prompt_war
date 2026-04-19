@@ -1,0 +1,9 @@
+.gcloudignore
+.git
+.gitignore
+node_modules/
+
+# Do NOT ignore .env files here, we need them for the Vite build context 
+# in Cloud Build (they are still ignored by .gitignore for GitHub)
+#!.env.production
+#!client/.env.production
